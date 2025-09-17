@@ -180,7 +180,7 @@ def run_simulation(variation_factor=1.0):
     t_span = [0, 15]; s0 = np.zeros(12)
     sol = solve_ivp(
         usv_dynamics, t_span, s0,
-        args=(M_inv, MA_varied, D_coeffs_varied), # Argumentos atualizados
+        args=(M_inv, MA_varied, D_coeffs_varied),
         dense_output=True, method='RK45'
     )
     return sol

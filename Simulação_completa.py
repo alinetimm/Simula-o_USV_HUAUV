@@ -123,7 +123,7 @@ def get_huauv_forces(t, s_usv):
         thrust = m_HUAUV * g
     elif t < land_end:
         progress = (t - LAND_START) / LAND_DURATION
-        z_huauv = 1.0 * (1 - progress) # Descida linear
+        z_huauv = 1.0 * (1 - progress) 
         thrust = m_HUAUV * g
     elif t < TAKEOFF_START:
         z_huauv = 0.0
