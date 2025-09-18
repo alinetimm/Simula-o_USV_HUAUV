@@ -1,0 +1,138 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.integrate import solve_ivp
+import time
+import os
+
+m_usv = 21.987
+I_xx_cad, I_yy_cad, I_zz_cad = 3.450, 2.124, 5.317
+L, B, H = 1.276, 1.000, 0.2993
+GM_T = 0.65
+GM_L = 2.67
+m_HUAUV = 10.0
+r_pad = np.array([0.1, 0.05, -0.2])
+g = 9.81
+rho_water = 1025
+n_rotors = 4
+R_rotor = 0.17
+k_ge_max = 1.8
+c_ge = 1.0
+diam_casco = 0.20
+A_wp = 2 * L * diam_casco
+LAND_START, LAND_DURATION = 2.0, 1.5
+TAKEOFF_START, SPIKE_DURATION, LIFTOFF_DURATION = 10.0, 0.5, 0.3
+MAX_THRUST_FACTOR = 1.4
+
+params = {
+    'm_usv': m_usv, 'I_xx': I_xx_cad, 'I_yy': I_yy_cad, 'I_zz': I_zz_cad,
+    'GM_T': GM_T, 'GM_L': GM_L, 'g': g, 'rho_water': rho_water, 'A_wp': A_wp,
+    'm_HUAUV': m_HUAUV, 'r_pad': r_pad, 'R_rotor': R_rotor,
+    'k_ge_max': k_ge_max, 'c_ge': c_ge,
+}
+
+def get_coriolis_matrix(nu, MA, params):
+    m = params['m_usv']; Ixx, Iyy, Izz = params['I_xx'], params['I_yy'], params['I_zz']
+    X_udot, Y_vdot, Z_wdot = MA[0,0], MA[1,1], MA[2,2]; K_pdot, M_qdot, N_rdot = MA[3,3], MA[4,4], MA[5,5]
+    u, v, w, p, q, r = nu
+    CRB = np.array([[0,0,0,m*w,-m*v,0],[0,0,0,-m*w,0,m*u],[0,0,0,m*v,-m*u,0],[-m*w,m*w,-m*v,0,Izz*r,-Iyy*q],[m*v,0,m*u,-Izz*r,0,Ixx*p],[0,-m*u,0,Iyy*q,-Ixx*p,0]])
+    CA = np.array([[0,0,0,Z_wdot*w,-Y_vdot*v,0],[0,0,0,-Z_wdot*w,0,X_udot*u],[0,0,0,Y_vdot*v,-X_udot*u,0],[-Z_wdot*w,Z_wdot*w,-Y_vdot*v,0,N_rdot*r,-M_qdot*q],[Y_vdot*v,0,X_udot*u,-N_rdot*r,0,K_pdot*p],[0,-X_udot*u,0,M_qdot*q,-K_pdot*p,0]])
+    return CRB + CA
+def get_restoring_forces(eta, params):
+    phi, theta, z = eta[3], eta[4], eta[2]; g_vec = np.zeros(6)
+    g_vec[2] = params['rho_water']*params['g']*params['A_wp']*z
+    g_vec[3] = params['GM_T']*params['m_usv']*params['g']*np.sin(phi)
+    g_vec[4] = params['GM_L']*params['m_usv']*params['g']*np.sin(theta)
+    return g_vec
+def get_huauv_forces(t, s_usv, params):
+    z_deck = s_usv[2]; F_static, thrust = 0.0, 0.0
+    land_end = LAND_START+LAND_DURATION; spike_end = TAKEOFF_START+SPIKE_DURATION; liftoff_end = spike_end+LIFTOFF_DURATION
+    if t<LAND_START: z_huauv=1.0; thrust=params['m_HUAUV']*params['g']
+    elif t<land_end: progress=(t-LAND_START)/LAND_DURATION; z_huauv=1.0*(1-progress); thrust=params['m_HUAUV']*params['g']
+    elif t<TAKEOFF_START: z_huauv=0.0; F_static=params['m_HUAUV']*params['g']; thrust=0.0
+    elif t<spike_end: z_huauv=0.0; progress=(t-TAKEOFF_START)/SPIKE_DURATION; thrust=params['m_HUAUV']*params['g']*(1+progress*(MAX_THRUST_FACTOR-1))
+    elif t<liftoff_end: progress=(t-spike_end)/LIFTOFF_DURATION; z_huauv=1.0*progress; thrust=params['m_HUAUV']*params['g']*MAX_THRUST_FACTOR
+    else: z_huauv=1.0; thrust=params['m_HUAUV']*params['g']
+    z_relative = z_huauv-z_deck
+    if thrust > 0 and z_relative < (5*params['R_rotor']):
+        k_ge = 1+(params['k_ge_max']-1)/(1+(z_relative/(params['c_ge']*params['R_rotor'])))**2
+        F_downwash = k_ge*thrust
+    elif thrust > 0: F_downwash = thrust
+    else: F_downwash = 0.0
+    return F_static + F_downwash
+def usv_dynamics(t, s, M_inv, MA, D_coeffs, params):
+    eta, nu = s[:6], s[6:]; C = get_coriolis_matrix(nu, MA, params)
+    X_uu, Y_vv, Z_w, Z_ww, K_p, K_pp, M_q, M_qq, N_rr, Z_q = D_coeffs
+    D = np.zeros((6,6)); D[0,0]=X_uu*abs(nu[0]); D[1,1]=Y_vv*abs(nu[1]); D[2,2]=Z_w+Z_ww*abs(nu[2]); D[3,3]=K_p+K_pp*abs(nu[3]); D[4,4]=M_q+M_qq*abs(nu[4]); D[5,5]=N_rr*abs(nu[5]); D[2,4]=Z_q; D[4,2]=Z_q
+    g_eta = get_restoring_forces(eta, params); F_HUAUV_z = get_huauv_forces(t, s, params)
+    tau_HUAUV = np.zeros(6); tau_HUAUV[2]=F_HUAUV_z; tau_HUAUV[3]=params['r_pad'][1]*F_HUAUV_z; tau_HUAUV[4]=-params['r_pad'][0]*F_HUAUV_z
+    nu_dot = M_inv @ (tau_HUAUV - C @ nu - D @ nu - g_eta)
+    phi, theta, psi = eta[3:6]; c_phi,s_phi=np.cos(phi),np.sin(phi); c_theta,s_theta=np.cos(theta),np.sin(theta); c_psi,s_psi=np.cos(psi),np.sin(psi)
+    if abs(c_theta)<1e-6: c_theta = 1e-6
+    J1=np.array([[c_psi*c_theta,-s_psi*c_phi+c_psi*s_theta*s_phi,s_psi*s_phi+c_psi*c_phi*s_theta],[s_psi*c_theta,c_psi*c_phi+s_phi*s_theta*s_psi,-c_psi*s_phi+s_theta*s_psi*c_phi],[-s_theta,c_theta*s_phi,c_theta*c_phi]])
+    J2=np.array([[1,s_phi*np.tan(theta),c_phi*np.tan(theta)],[0,c_phi,-s_phi],[0,s_phi/c_theta,c_phi/c_theta]])
+    J = np.block([[J1, np.zeros((3,3))], [np.zeros((3,3)), J2]])
+    eta_dot = J @ nu
+    return np.concatenate([eta_dot, nu_dot])
+
+# --- FUNÇÕES DE PLOTAGEM ---
+def create_comparison_plot(results_dict, t_eval, plot_type, title, filename):
+    methods = list(results_dict.keys()); num_methods = len(methods)
+    plt.rcParams.update({'font.size': 14}); fig, axes = plt.subplots(num_methods, 1, figsize=(16, 4 * num_methods), sharex=True)
+    fig.suptitle(title, fontsize=20)
+    for i, method in enumerate(methods):
+        ax = axes[i] if num_methods > 1 else axes
+        sol = results_dict[method]['solution']; eta = sol.sol(t_eval)[:6, :]; nu = sol.sol(t_eval)[6:, :]
+        if plot_type == 'linear_positions':
+            ax.plot(t_eval, eta[0, :], label='Surge (x)'); ax.plot(t_eval, eta[1, :], label='Sway (y)'); ax.plot(t_eval, eta[2, :], label='Heave (z)'); ax.set_ylabel('Posição (m)')
+        elif plot_type == 'angular_positions':
+            ax.plot(t_eval, np.rad2deg(eta[3, :]), label=r'Roll ($\phi$)'); ax.plot(t_eval, np.rad2deg(eta[4, :]), label=r'Pitch ($\theta$)'); ax.plot(t_eval, np.rad2deg(eta[5, :]), label=r'Yaw ($\psi$)'); ax.set_ylabel('Ângulo (graus)')
+        elif plot_type == 'linear_velocities':
+            ax.plot(t_eval, nu[0, :], label='Surge (u)'); ax.plot(t_eval, nu[1, :], label='Sway (v)'); ax.plot(t_eval, nu[2, :], label='Heave (w)'); ax.set_ylabel('Velocidade (m/s)')
+        elif plot_type == 'angular_velocities':
+            ax.plot(t_eval, np.rad2deg(nu[3, :]), label='Roll (p)'); ax.plot(t_eval, np.rad2deg(nu[4, :]), label='Pitch (q)'); ax.plot(t_eval, np.rad2deg(nu[5, :]), label='Yaw (r)'); ax.set_ylabel('Vel. Angular (graus/s)')
+        ax.legend(loc='upper left'); ax.grid(True); ax.set_title(f'Método: {method}', loc='right', fontsize=12, fontstyle='italic')
+    ax.set_xlabel('Tempo (s)'); plt.tight_layout(rect=[0, 0, 1, 0.96]); plt.savefig(filename); plt.close(fig)
+    print(f" -> Salvo: {filename}")
+
+if __name__ == "__main__":
+    methods_to_compare = ['RK23', 'RK45', 'DOP853', 'BDF', 'LSODA']
+    
+    results = {}
+    t_span = [0, 15]; s0 = np.zeros(12)
+
+    MRB = np.diag([m_usv, m_usv, m_usv, I_xx_cad, I_yy_cad, I_zz_cad])
+    MA = np.zeros((6, 6)); MA[0,0]=0.05*m_usv; MA[1,1]=0.8*m_usv; MA[2,2]=0.8*m_usv; MA[3,3]=0.1*I_xx_cad; MA[4,4]=0.1*I_yy_cad; MA[5,5]=0.1*I_zz_cad
+    Z_qdot = -0.1*L*m_usv; MA[2,4]=Z_qdot; MA[4,2]=Z_qdot
+    M = MRB + MA
+    M_inv = np.linalg.inv(M)
+    D_coeffs = [24.6, 172.2, 1500, 800, 300, 500, 200, 400, 0.716, -0.05*m_usv*L**2]
+    
+    print("FASE 1: Executando simulações para todos os métodos...")
+    for method in methods_to_compare:
+        print(f"  - Método: {method}")
+        start_time = time.time()
+        sol = solve_ivp(
+            usv_dynamics, t_span, s0,
+            method=method, dense_output=True,
+            args=(M_inv, MA, D_coeffs, params)
+        )
+        end_time = time.time()
+        results[method] = {'solution': sol, 'time_taken': end_time - start_time}
+    print("Simulações concluídas.")
+
+
+    t_plot_land = np.linspace(0, 9, 900)
+    t_plot_takeoff = np.linspace(9, 15, 600)
+
+    print("\nFASE 2: Gerando 8 gráficos comparativos entre os métodos...")
+    create_comparison_plot(results, t_plot_land, 'linear_positions', 'Posições Lineares - Pouso', 'fig_linear_positions_landing_comparison.pdf')
+    create_comparison_plot(results, t_plot_land, 'angular_positions', 'Posições Angulares - Pouso', 'fig_angular_positions_landing_comparison.pdf')
+    create_comparison_plot(results, t_plot_land, 'linear_velocities', 'Velocidades Lineares - Pouso', 'fig_linear_velocities_landing_comparison.pdf')
+    create_comparison_plot(results, t_plot_land, 'angular_velocities', 'Velocidades Angulares - Pouso', 'fig_angular_velocities_landing_comparison.pdf')
+    
+    create_comparison_plot(results, t_plot_takeoff, 'linear_positions', 'Posições Lineares - Decolagem', 'fig_linear_positions_takeoff_comparison.pdf')
+    create_comparison_plot(results, t_plot_takeoff, 'angular_positions', 'Posições Angulares - Decolagem', 'fig_angular_positions_takeoff_comparison.pdf')
+    create_comparison_plot(results, t_plot_takeoff, 'linear_velocities', 'Velocidades Lineares - Decolagem', 'fig_linear_velocities_takeoff_comparison.pdf')
+    create_comparison_plot(results, t_plot_takeoff, 'angular_velocities', 'Velocidades Angulares - Decolagem', 'fig_angular_velocities_takeoff_comparison.pdf')
+    
+    print("\n PDF comparativos foram gerados.")
