@@ -40,21 +40,21 @@ def get_coriolis_matrix(nu, MA, params):
     u, v, w, p, q, r = nu
     
     CRB = np.array([
-        [0, 0, 0, m*w, -m*v, 0],
+        [0, 0, 0, 0, m*w, -m*v],
         [0, 0, 0, -m*w, 0, m*u],
         [0, 0, 0, m*v, -m*u, 0],
-        [-m*w, m*w, -m*v, 0, Izz*r, -Iyy*q],
-        [m*v, 0, m*u, -Izz*r, 0, Ixx*p],
-        [0, -m*u, 0, Iyy*q, -Ixx*p, 0]
+        [0, m*w, -m*v, 0, Izz*r, -Iyy*q],
+        [-m*w, 0, m*u, -Izz*r, 0, Ixx*p],
+        [m*v, -m*u, 0, Iyy*q, -Ixx*p, 0]
     ])
     
     CA = np.array([
-        [0, 0, 0, Z_wdot*w, -Y_vdot*v, 0],
+        [0, 0, 0, 0, Z_wdot*w, -Y_vdot*v],
         [0, 0, 0, -Z_wdot*w, 0, X_udot*u],
         [0, 0, 0, Y_vdot*v, -X_udot*u, 0],
-        [-Z_wdot*w, Z_wdot*w, -Y_vdot*v, 0, N_rdot*r, -M_qdot*q],
-        [Y_vdot*v, 0, X_udot*u, -N_rdot*r, 0, K_pdot*p],
-        [0, -X_udot*u, 0, M_qdot*q, -K_pdot*p, 0]
+        [0, Z_wdot*w, -Y_vdot*v, 0, N_rdot*r, -M_qdot*q],
+        [-Z_wdot*w, 0, X_udot*u, -N_rdot*r, 0, K_pdot*p],
+        [Y_vdot*v, -X_udot*u, 0, M_qdot*q, -K_pdot*p, 0]
     ])
     return CRB + CA
 
@@ -101,7 +101,7 @@ def get_huauv_forces(t, s_usv, params):
     
     if thrust > 0:
         if z_relative < (5 * params['R_rotor']):
-            k_ge = 1 + (params['k_ge_max'] - 1) / (1 + (z_relative / (params['c_ge'] * params['R_rotor'])))**2
+            k_ge = 1 + (params['k_ge_max'] - 1) * np.exp(-z_relative / (params['c_ge'] * params['R_rotor']))
             F_downwash = k_ge * thrust
         else:
             F_downwash = 0.0 
@@ -122,7 +122,6 @@ def usv_dynamics(t, s, M_inv, MA, D_coeffs, params):
     D[3,3] = K_p + K_pp * abs(nu[3])
     D[4,4] = M_q + M_qq * abs(nu[4])
     D[5,5] = N_rr * abs(nu[5])
-    D[2,4] = Z_q; D[4,2] = Z_q
     
     g_eta = get_restoring_forces(eta, params)
     F_HUAUV_z = get_huauv_forces(t, s, params)
