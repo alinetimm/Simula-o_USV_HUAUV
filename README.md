@@ -1,98 +1,93 @@
 # Simulações da Dinâmica do USV para Dissertação de Mestrado
 
-Este repositório contém os scripts Python desenvolvidos para a minha dissertação entitulada "MODELAGEM 6-DOF DE UM VEÍCULO DE SUPERFÍCIE NÃO TRIPULADO PARA MISSÕES COLABORATIVAS COM VEÍCULOS HÍBRIDOS NÃO TRIPULADOS". Os códigos implementam o modelo matemático do USV e simulam seu comportamento sob a perturbação de um HUAUV durante operações de pouso e decolagem.
+Este repositório contém os scripts Python desenvolvidos para a minha dissertação intitulada "MODELAGEM 6-DOF DE UM VEÍCULO DE SUPERFÍCIE NÃO TRIPULADO PARA MISSÕES COLABORATIVAS COM VEÍCULOS HÍBRIDOS NÃO TRIPULADOS".
 
-## Estrutura do Repositório
+Os códigos implementam o modelo matemático do USV e simulam seu comportamento sob a perturbação de um HUAUV (Hybrid Unmanned Aerial-Underwater Vehicle) durante operações de pouso e decolagem.
 
-Existem quatro scripts principais, cada um com um objetivo específico:
+## Nota sobre as Versões dos Scripts
 
-1.  `simulacao_completa.py`: Roda uma única simulação detalhada utilizando o modelo físico completo (incluindo a matriz de Coriolis) e gera gráficos estáticos (PDF) para cada variável de estado (posição e velocidade, linear e angular).
-2.  `Animation.py`: Utiliza o mesmo modelo completo para gerar visualizações avançadas, incluindo figuras em PDF com "snapshots" da missão e uma animação completa em vídeo (MP4) que mostra a atitude do USV em tempo real.
-3.  `analise_sensibilidade.py`: Focado em investigar o impacto das incertezas do modelo. Roda três simulações (nominal, limite inferior e limite superior) variando os parâmetros hidrodinâmicos e gera um único gráfico comparativo que visualiza o envelope de incerteza dos resultados.
-4.  `Comparação_de_métodos.py`: Compara diferentes métodos de integração numérica (solvers de EDOs) para validar a robustez da solução. Gera gráficos empilhados que mostram o resultado de cada solver lado a lado.
+Este repositório está organizado em dois grupos de arquivos:
+1. **Scripts Finais (Defesa):** Versões consolidadas utilizadas para gerar os resultados apresentados na defesa da dissertação.
+2. **Scripts da Qualificação (Histórico):** Versões originais desenvolvidas para a banca de qualificação, mantidas para fins de documentação histórica e validação da evolução do modelo.
+
+---
+
+## 1. Simulações Finais (Versão Atual / Defesa)
+
+Estes arquivos contêm a versão mais robusta da modelagem e da estratégia de simulação.
+
+### Cenarios_Metodos_Tipos.py (Script Principal)
+Este é o script definitivo da simulação. Ele integra a validação numérica com a análise operacional de múltiplos cenários.
+* **Objetivo:** Simula 5 cenários distintos de pouso (Nominal, Excentricidade Longitudinal, Transversal e Diagonais com acoplamento Roll-Pitch) para avaliar a estabilidade do USV sob diferentes condições de carregamento.
+* **Metodologia:** Cada cenário é simulado concorrentemente com três solvers diferentes (RK23, RK45, DOP853) para garantir a precisão numérica.
+* **Saídas:** Gera conjuntos de gráficos comparativos em PDF para as fases de Pouso e Decolagem (ex: "_LinearPos_Landing.pdf"), permitindo a análise direta da resposta dinâmica em cada caso.
+
+### Analise_Sensibilidade_2.0.py
+Versão aprimorada da análise de robustez, alinhada com os cenários finais.
+* **Objetivo:** Avalia o impacto das incertezas paramétricas (Massa Adicional e Amortecimento) sobre o modelo final utilizado na defesa.
+* **Saídas:** Gráficos de envelope que demonstram os limites de estabilidade do sistema frente a variações de +/- 20% nos parâmetros hidrodinâmicos.
+
+---
+
+## 2. Arquivos da Qualificação (Histórico & Documentação)
+
+Os arquivos abaixo foram utilizados durante a fase de Qualificação e são mantidos para registro histórico. Note que o script de animação ainda é a ferramenta principal para visualização 3D.
+
+* **simulacao_completa.py:** Roda uma única simulação detalhada do modelo físico base. Foi utilizado para a validação inicial das equações de movimento.
+* **Animation.py:** Gera a visualização gráfica da missão. Cria figuras com "snapshots" da operação e renderiza um vídeo MP4 mostrando a atitude do USV em tempo real.
+* **analise_sensibilidade.py (Versão 1.0):** Focado na investigação inicial do impacto das incertezas do modelo (Comparação: Nominal vs. Limites).
+* **Comparação_de_métodos.py:** Script dedicado exclusivamente à validação matemática dos solvers de EDOs, gerando gráficos empilhados para comparação técnica isolada.
+
+---
 
 ## Requisitos
 
-Para executar os scripts, você precisará do Python 3.x e das seguintes bibliotecas, que podem ser instaladas via `pip`:
+Para executar os scripts, você precisará do Python 3.x e das seguintes bibliotecas:
 
 ```bash
 pip install numpy matplotlib scipy
 ```
 
-### Dependência Especial: FFmpeg
+### Dependência Especial: FFmpeg (Apenas para Animation.py)
 
-O script `Animation.py` requer o **FFmpeg** para salvar a animação como um arquivo de vídeo `.mp4`.
+Para salvar a animação em .mp4, o script `Animation.py` requer o FFmpeg.
 
--   **Instalação:** O FFmpeg é um programa externo e não é instalado via `pip`. Você pode baixá-lo em [https://ffmpeg.org/download.html](https://ffmpeg.org/download.html).
--   **Configuração:** Após a instalação, certifique-se de que o executável `ffmpeg.exe` esteja no PATH do seu sistema ou edite o caminho diretamente no script `visualizacao_animada.py`, na linha:
-    ```python
-    # Altere este caminho para o local onde você extraiu o FFmpeg
-    ffmpeg_path = r"C:\caminho\para\seu\ffmpeg\bin\ffmpeg.exe" 
-    ```
+* **Instalação:** Baixe em https://ffmpeg.org/download.html.
+* **Configuração:** Adicione o executável ao PATH do sistema ou configure o caminho na variável `ffmpeg_path` dentro do script.
 
-## Como Executar as Simulações
+## Como Executar
 
-Abra um terminal ou prompt de comando, navegue até a pasta onde os arquivos estão salvos e execute os seguintes comandos:
+### Para os Resultados da Defesa (Recomendado)
 
-### 1. Simulação Completa e Gráficos Detalhados
-
-Este script é ideal para uma análise quantitativa detalhada de uma única simulação.
+**1. Simulação Multicenário:**
+Gera os dados e gráficos de todos os cenários de pouso (Nominal e Excêntricos) com validação de solvers.
 
 ```bash
-python simulacao_completa.py
+python Cenarios_Metodos_Tipos.py
 ```
 
--   **O que ele faz:** Roda a simulação com o modelo completo.
--   **Saídas Geradas:** 8 arquivos PDF com gráficos de linha para as posições e velocidades lineares/angulares (`fig_linear_positions_...`, `fig_angular_velocities_...`, etc.).
+**2. Análise de Sensibilidade Atualizada:**
+Gera os gráficos de envelope de incerteza para o modelo final.
 
-### 2. Visualização Animada da Missão
+```bash
+python Analise_Sensibilidade_2.0.py
+```
 
-Este script é perfeito para apresentações e para uma compreensão qualitativa e intuitiva da dinâmica do USV.
+### Para Visualização e Arquivos Legados
+
+**Visualização Animada (Vídeo):**
 
 ```bash
 python Animation.py
 ```
 
--   **O que ele faz:** Roda a simulação e renderiza os resultados visualmente.
--   **Saídas Geradas:**
-    -   `figure_landing_sequence.pdf`: Snapshots da fase de pouso.
-    -   `figure_takeoff_sequence.pdf`: Snapshots da fase de decolagem.
-    -   `full_mission_animation.mp4`: Vídeo completo da simulação.
-
-### 3. Análise de Sensibilidade
-
-Use este script para gerar o gráfico que valida a robustez do modelo frente às incertezas dos parâmetros.
+**Simulações da Qualificação:**
 
 ```bash
+python simulacao_completa.py
 python analise_sensibilidade.py
-```
-
--   **O que ele faz:** Executa três simulações (nominal, -20% e +20% nos parâmetros) e as compara.
--   **Saída Gerada:** `fig_analise_sensibilidade.pdf`, contendo os gráficos de *Heave* e *Pitch* com o envelope de incerteza.
-
-### 4. Comparação de Métodos de Integração Numérica
-
-Use este script para validar a solução numérica e entender como diferentes solvers se comportam.
-
-```bash
 python Comparação_de_métodos.py
 ```
 
--   **O que ele faz:** Executa a simulação com múltiplos solvers (`RK23`, `RK45`, `BDF`, etc.).
--   **Saídas Geradas:** 8 arquivos PDF (`..._comparison.pdf`), cada um contendo gráficos empilhados que comparam os resultados dos diferentes solvers.
-
-## Resumo das Diferenças
-
-A tabela abaixo resume as principais diferenças entre os quatro scripts:
-
-| Arquivo | Objetivo Principal | Saídas Geradas (Outputs) | Detalhes Metodológicos Chave |
-| :--- | :--- | :--- | :--- |
-| `simulacao_completa.py` | Análise quantitativa detalhada de uma única simulação. | 8 arquivos PDF com gráficos de linha. | Utiliza o modelo 6-DOF completo, incluindo matriz de Coriolis e modelo de força detalhado. |
-| `Animation.py.py`| Comunicação visual e qualitativa dos resultados. | 2 arquivos PDF (snapshots) e 1 vídeo MP4. | Utiliza o mesmo modelo completo do script anterior, mas o foco é na renderização gráfica. |
-| `analise_sensibilidade.py`| Validar a robustez do **modelo físico** e suas incertezas. | 1 arquivo PDF com gráficos comparativos. | Executa múltiplas simulações variando sistematicamente os parâmetros de massa adicionada e amortecimento. |
-| `Comparação_de_métodos.py` | Validar a robustez da **solução numérica** do modelo. | 8 arquivos PDF com gráficos comparativos empilhados. | Executa a simulação com múltiplos métodos de integração (RK23, RK45, BDF, etc.) e os compara visualmente. |
-
----
-
-**Autora:** Aline da Graça Gouvêa Timm
-**Data:** Setembro de 2025
+**Autora: Aline da Graça Gouvêa Timm  
+Data: 2024-2026**
