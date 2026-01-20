@@ -2,32 +2,25 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
 
-# --- Parâmetros Físicos e Geométricos (Consistentes com a dissertação) ---
 m_usv = 21.987
 I_xx_cad, I_yy_cad, I_zz_cad = 3.450, 2.124, 5.317
 L, B, H = 1.276, 1.000, 0.2993
-GM_T, GM_L = 0.65, 2.67  # Valores consistentes com os outros scripts
+GM_T, GM_L = 0.65, 2.67 
 m_HUAUV = 10.0
 r_pad = np.array([0.1, 0.05, -0.2])
 g = 9.81
 rho_water = 1025
 
-# --- Parâmetros do HUAUV para Modelo de Força Detalhado ---
 n_rotors = 4
 R_rotor = 0.17
-k_ge_max = 1.8  # Coeficiente máximo do efeito solo
-c_ge = 1.0      # Constante de decaimento do efeito solo
-
-# --- Parâmetros da Linha D'água para Força Restauradora ---
+k_ge_max = 1.8  
+c_ge = 1.0      
 diam_casco = 0.20
 A_wp = 2 * L * diam_casco
 
-# --- Parâmetros de Tempo da Missão ---
 LAND_START, LAND_DURATION = 2.0, 1.5
 TAKEOFF_START, SPIKE_DURATION, LIFTOFF_DURATION = 10.0, 0.5, 0.3
 MAX_THRUST_FACTOR = 1.4
-
-# --- FUNÇÕES DO MODELO FÍSICO COMPLETO ---
 
 def get_coriolis_matrix(nu, MA):
     """
@@ -111,10 +104,10 @@ def usv_dynamics(t, s, M_inv, MA_varied, D_coeffs):
     """Função principal da dinâmica do USV para o solver ODE."""
     eta, nu = s[:6], s[6:]
     
-    # 1. Matriz de Coriolis (Cálculo Completo)
+
     C = get_coriolis_matrix(nu, MA_varied)
     
-    # 2. Matriz de Amortecimento
+
     X_uu, Y_vv, Z_w, Z_ww, K_p, K_pp, M_q, M_qq, N_rr, Z_q = D_coeffs
     D = np.zeros((6,6))
     D[0,0] = X_uu * abs(nu[0]); D[1,1] = Y_vv * abs(nu[1])
@@ -122,24 +115,24 @@ def usv_dynamics(t, s, M_inv, MA_varied, D_coeffs):
     D[4,4] = M_q + M_qq * abs(nu[4]); D[5,5] = N_rr * abs(nu[5])
     D[2,4] = Z_q; D[4,2] = Z_q
     
-    # 3. Forças Restauradoras (com Heave corrigido)
+
     phi, theta = eta[3], eta[4]
     g_eta = np.zeros(6)
-    g_eta[2] = rho_water * g * A_wp * eta[2]  # <-- CORREÇÃO CRÍTICA
+    g_eta[2] = rho_water * g * A_wp * eta[2] 
     g_eta[3] = GM_T * (m_usv * g) * np.sin(phi)
     g_eta[4] = GM_L * (m_usv * g) * np.sin(theta)
     
-    # 4. Forças Externas (Modelo Detalhado)
+
     F_HUAUV_z = get_huauv_forces(t, s)
     tau_HUAUV = np.zeros(6)
     tau_HUAUV[2] = F_HUAUV_z
     tau_HUAUV[3] = r_pad[1] * F_HUAUV_z
     tau_HUAUV[4] = -r_pad[0] * F_HUAUV_z
     
-    # 5. Equação de Movimento
+
     nu_dot = M_inv @ (tau_HUAUV - C @ nu - D @ nu - g_eta)
     
-    # 6. Cinemática
+
     c_phi, s_phi = np.cos(phi), np.sin(phi)
     c_theta, s_theta = np.cos(theta), np.sin(theta)
     c_psi, s_psi = np.cos(eta[5]), np.sin(eta[5])
@@ -195,7 +188,7 @@ def plot_sensitivity_analysis(t_eval, sol_nominal, sol_pessimistic, sol_optimist
 
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(16, 12), sharex=True)
     
-    # Plot para Heave (z)
+
     ax1.plot(t_eval, eta_pes[2, :], 'b--', label='Limite Inferior (-20%)')
     ax1.plot(t_eval, eta_opt[2, :], 'g-.', label='Limite Superior (+20%)')
     ax1.plot(t_eval, eta_nom[2, :], 'r-', linewidth=2.5, label='Nominal')
@@ -203,7 +196,7 @@ def plot_sensitivity_analysis(t_eval, sol_nominal, sol_pessimistic, sol_optimist
     ax1.set_ylabel('Heave (z) [m]'); ax1.set_title('Análise de Sensibilidade dos Parâmetros Hidrodinâmicos')
     ax1.grid(True); ax1.legend()
 
-    # Plot para Pitch (theta)
+
     ax2.plot(t_eval, np.rad2deg(eta_pes[4, :]), 'b--')
     ax2.plot(t_eval, np.rad2deg(eta_opt[4, :]), 'g-.')
     ax2.plot(t_eval, np.rad2deg(eta_nom[4, :]), 'r-', linewidth=2.5)
@@ -216,7 +209,6 @@ def plot_sensitivity_analysis(t_eval, sol_nominal, sol_pessimistic, sol_optimist
     plt.close(fig)
     print("Gráfico da análise de sensibilidade salvo como 'fig_analise_sensibilidade.pdf'.")
 
-# --- BLOCO DE EXECUÇÃO PRINCIPAL ---
 print("1/3 - Rodando simulação NOMINAL (Fator=1.0)...")
 sol_nominal = run_simulation(variation_factor=1.0)
 
