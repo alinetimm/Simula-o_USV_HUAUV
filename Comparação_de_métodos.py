@@ -74,7 +74,6 @@ def usv_dynamics(t, s, M_inv, MA, D_coeffs, params):
     eta_dot = J @ nu
     return np.concatenate([eta_dot, nu_dot])
 
-# --- FUNÇÕES DE PLOTAGEM ---
 def create_comparison_plot(results_dict, t_eval, plot_type, title, filename):
     methods = list(results_dict.keys()); num_methods = len(methods)
     plt.rcParams.update({'font.size': 14}); fig, axes = plt.subplots(num_methods, 1, figsize=(16, 4 * num_methods), sharex=True)
