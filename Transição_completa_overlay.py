@@ -1,17 +1,3 @@
-"""
-ensaio_completo_overlay.py — MISSÃO COMPLETA com modelo sobreposto
-===================================================================
-Versão integrada da figura da equipe (aéreo -> submerso -> emersão) com rigor:
-  - eventos de travessia DETECTADOS (pico de variância de |Acc|), não digitados
-  - barômetros (I=0) RE-ZERADOS nas emendas (remove os saltos de referência)
-  - modelo do Hydrone (CAD) SOBREPOSTO nas duas travessias
-  - fase submersa (log_498) incluída como dado; baro rotulado NÃO-CALIBRADO
-
-Nota física: em água o BARO[I=0] vê ~cm de coluna d'água lidos pela fórmula do
-ar -> a escala em metros é qualitativa, não profundidade real. Por isso o eixo
-submerso é "baro relativo (não-calibrado)".
-"""
-
 import os
 import numpy as np
 from scipy.ndimage import uniform_filter1d
