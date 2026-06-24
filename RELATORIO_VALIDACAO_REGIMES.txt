@@ -1,0 +1,154 @@
+================================================================================
+VALIDAÇÃO EXPERIMENTAL — MODELO CONGELADO (a priori) vs ENSAIO | Hydrone J v1
+Dois regimes: AÉREO e SUBAQUÁTICO. Sem ajuste de parâmetros.
+================================================================================
+
+Premissa: o modelo (modelo_congelado.py) tem procedência CAD/geometria/literatura,
+SEM nenhum coeficiente ajustado aos ensaios. As predições abaixo foram fixadas
+ANTES de olhar o ensaio (anti-viés). Nada foi alterado para melhorar gráficos.
+
+Predições a priori do modelo congelado:
+  Fb/W = 0,71 (negativamente flutuante, net -29 N)
+  restauração submersa k = rho g V_desloc BG = 0,792 N·m/rad
+  frequência natural passiva: wn_roll = 1,41 rad/s | wn_pitch = 1,29 rad/s
+  força específica em voo (hover): ~ g (empuxo aerostático desprezível, 0,09 N)
+
+
+════════════════════════════════════════════════════════════════════════════════
+1. REGIME AÉREO
+════════════════════════════════════════════════════════════════════════════════
+Dado: log_37, voo antes da travessia (t=185-200 s). Observáveis: roll, pitch
+(ATT, 10 Hz), força específica (IMU, 25 Hz).
+
+1.1 Equilíbrio vertical de força (peso x empuxo aerostático).
+  Modelo: em ar, empuxo de Arquimedes = rho_a·V·g = 0,09 N << W = 100,5 N; o
+  empuxo dos rotores sustenta o peso -> força específica vertical = g.
+  Ensaio: |a| médio = 9,87 m/s².
+  Erro quantitativo: +0,6 % vs g (9,81). 
+  -> TENDÊNCIA e MAGNITUDE confirmadas: o balanço de força vertical do modelo
+     (peso, empuxo aerostático desprezível) é consistente com o medido.
+  CLASSIFICAÇÃO: (B) PARCIALMENTE VALIDADO — valida o balanço estático de força
+     vertical; não valida dinâmica.
+
+1.2 Dinâmica e estabilidade de atitude.
+  Em voo, roll e pitch são atuados pelos 4 rotores em malha fechada. O sinal
+  medido (roll médio -9,3°±4,9°, pitch -5,0°±3,5°, limitado) é a resposta do
+  CONTROLADOR, não da planta em malha aberta. A entrada generalizada (força/
+  momento dos rotores) não é conhecida em unidades físicas (sem mapa PWM->força
+  aéreo). 
+  - tendência: atitude permanece limitada (voo estável) — observação, não
+    validação da planta;
+  - resposta temporal: não isolável (malha fechada);
+  - estabilidade: a do conjunto controlador+planta, não a da planta;
+  - erro quantitativo: não computável contra a planta (sem entrada conhecida).
+  Explicação física: o regime aéreo registrado é voo controlado; sem excitação
+  conhecida e com 4 atuadores fechando a malha, a planta aérea não é separável
+  do controlador (Ljung 1999; Prestero 2001 valida AUV por degraus CONHECIDOS).
+  CLASSIFICAÇÃO: (C) IMPOSSÍVEL VALIDAR com os dados disponíveis.
+
+
+════════════════════════════════════════════════════════════════════════════════
+2. REGIME SUBAQUÁTICO
+════════════════════════════════════════════════════════════════════════════════
+Dado: log_498, natação submersa (janela boot 64-144 s). Configuração ArduSub de
+3 thrusters (FRAME_CONFIG=4): surge, yaw e heave são atuados; ROLL e PITCH são
+NÃO-ATUADOS (passivamente estabilizados) — o alvo limpo de validação da planta.
+
+2.1 VALIDAÇÃO PASSIVA (prioritária) — roll e pitch.
+
+  (i) Restauração hidrostática — existência, sinal e estabilidade.
+    Modelo: restauração positiva (k=0,792 N·m/rad) -> veículo passivamente
+    estável em roll/pitch, com oscilação subamortecida.
+    Ensaio: roll/pitch oscilam e permanecem LIMITADOS (±10-20°, std 6-8°); o
+    veículo não tomba; caráter claramente oscilatório e subamortecido.
+    -> O SINAL e a EXISTÊNCIA da restauração, a ESTABILIDADE passiva e o caráter
+       oscilatório/subamortecido são confirmados.
+    CLASSIFICAÇÃO: (B) PARCIALMENTE VALIDADO.
+
+  (ii) Frequência natural — comparação quantitativa.
+    Modelo a priori: wn_roll=1,41 | wn_pitch=1,29 rad/s.
+    Ensaio (pico de PSD): roll ~0,86 | pitch ~0,98 rad/s.
+    -> O modelo SUPERESTIMA wn em ~40-60 %. Porém: NÃO há trecho de DECAIMENTO
+       LIVRE no log (mesmo a janela de menor atividade de thruster mostra o sinal
+       sendo FORÇADO — envelope de Hilbert com sigma<0, i.e., crescendo). O pico
+       de PSD é a resposta FORÇADA (mistura do modo passivo com o espectro da
+       perturbação), não uma medição limpa de wn. A discrepância de 40-60 % não
+       é atribuível com confiança (erro do modelo? sub-estimativa de inércia
+       adicionada? artefato do espectro de excitação?).
+    CLASSIFICAÇÃO: (C) IMPOSSÍVEL VALIDAR quantitativamente — requer ensaio de
+       perturbação livre ou excitação conhecida.
+
+  (iii) Massa adicionada (roll/pitch).
+    Só observável através de wn (I+Ia). Como wn não é medível de forma limpa,
+    a inércia adicionada não é separável.
+    CLASSIFICAÇÃO: (C) IMPOSSÍVEL VALIDAR.
+
+  (iv) Amortecimento (zeta).
+    Exige decaimento livre (decremento logarítmico) ou excitação conhecida
+    (ajuste espectral com input). Nenhum disponível: a estimativa por envelope
+    deu sigma<0 (sinal forçado) e a por cruzamento de zero deu ruído (zeta~0,
+    wd=5,2 rad/s = banda de ruído). Não é extraível.
+    CLASSIFICAÇÃO: (C) IMPOSSÍVEL VALIDAR.
+
+2.2 VALIDAÇÃO ATUADA — surge, yaw, heave.
+
+  Surge: sem sensor de posição/velocidade horizontal submersa (sem DVL/acústico).
+    CLASSIFICAÇÃO: (C) IMPOSSÍVEL VALIDAR — não observável.
+  Heave: sem sensor de profundidade confiável.
+    CLASSIFICAÇÃO: (C) IMPOSSÍVEL VALIDAR — não observável.
+  Yaw: observável (ATT.Yaw, giroscópio), MAS a entrada (empuxo dos T200) não é
+    conhecida em unidades físicas. Limitações acumuladas:
+      - curva PWM->empuxo do T200 depende da TENSÃO da bateria, e NÃO há BAT
+        logado (escala absoluta indeterminada);
+      - matriz de mistura (mixer) e geometria dos 3 thrusters do casulo do
+        Hydrone não confirmadas contra o frame padrão ArduSub;
+      - saturação/dinâmica do ESC não caracterizadas.
+    Dirigir o modelo pelo RCOU seria APROXIMAÇÃO (parâmetros assumidos), não
+    validação; calibrá-los para casar seria o tuning proibido.
+    CLASSIFICAÇÃO: (C) IMPOSSÍVEL VALIDAR com os dados disponíveis.
+
+
+════════════════════════════════════════════════════════════════════════════════
+3. SÍNTESE DA CLASSIFICAÇÃO
+════════════════════════════════════════════════════════════════════════════════
+(A) VALIDADO (quantitativo): — nenhum item.
+
+(B) PARCIALMENTE VALIDADO:
+    - Aéreo: balanço estático de força vertical (força específica = g, +0,6 %).
+    - Submerso: restauração hidrostática passiva (existência, sinal, estabilidade,
+      caráter oscilatório/subamortecido).
+
+(C) IMPOSSÍVEL VALIDAR com os dados disponíveis:
+    - Aéreo: dinâmica/estabilidade de atitude (malha fechada, input desconhecido).
+    - Submerso passivo: frequência natural (quantitativa), massa adicionada,
+      amortecimento (sem decaimento livre / excitação conhecida).
+    - Submerso atuado: surge e heave (não observáveis); yaw (input T200
+      desconhecido — curva, tensão, mixer, geometria).
+
+
+════════════════════════════════════════════════════════════════════════════════
+4. CONCLUSÃO CIENTÍFICA DEFENSÁVEL
+════════════════════════════════════════════════════════════════════════════════
+O modelo congelado é consistente com o que os dados permitem testar de forma
+limpa: o balanço de força vertical no ar e a estabilidade passiva submersa
+(restauração de sinal correto, resposta oscilatória subamortecida). Estes são
+resultados (B).
+
+A frequência natural passiva submersa é o ponto onde o modelo PODERIA ter sido
+validado quantitativamente, mas os dados não sustentam a medição: o modo nunca
+é excitado de forma livre nem por entrada conhecida, então o pico espectral
+observado (~0,9 rad/s) não é uma medida limpa de wn, e a discrepância de ~40-60 %
+frente à predição (1,3-1,4 rad/s) permanece não-atribuível. Honestamente, isto é
+(C) — e a ação correta NÃO é ajustar inércia adicionada ou restauração para casar
+(seria tuning), mas executar um ensaio de PERTURBAÇÃO LIVRE submersa (soltar e
+deixar oscilar) ou de EXCITAÇÃO CONHECIDA, que tornaria wn e zeta medíveis e o
+modelo finalmente falsificável neste eixo.
+
+Os graus atuados e o canal vertical permanecem (C) por observabilidade e por
+ausência de caracterização dos atuadores (curva do T200, tensão, mixer).
+
+Recomendação de campanha (deriva direta das limitações): (1) ensaio de decaimento
+livre submerso em roll/pitch; (2) caracterização em bancada da curva PWM->empuxo
+do T200 com registro de tensão; (3) logging de BAT; (4) sensor de profundidade e
+posicionamento (DVL/acústico) para observar heave/surge/sway.
+================================================================================
