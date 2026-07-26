@@ -1,0 +1,17 @@
+# Ambientes virtuais (nunca commitar; reproduzir via REPRO_LOG.md)
+venv/
+env/
+.venv/
+*/venv/
+*/env/
+
+# Bytecode Python
+__pycache__/
+*.pyc
+
+# Saidas regenaraveis por script (results/) e derivados regeneraveis (data/processed/)
+# baseline/ NAO entra aqui: e' a referencia numerica congelada, deve ficar versionada.
+results/*
+!results/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
