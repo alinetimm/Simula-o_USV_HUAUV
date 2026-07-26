@@ -13,8 +13,8 @@ antiga e que esta versão trata explicitamente:
       é restrita ao transiente de POUSO. A manobra de decolagem segue na sim
       apenas para completude e é marcada como "não sincronizada" no gráfico.
 
-  (2) A FASE POUSADA NÃO É UM PLATÔ. O roll sobe rápido para ~+2.9° (resposta
-      hidrostática) e depois DERIVA lentamente para ~+5° ao longo de ~40 s, sem
+  (2) A FASE POUSADA NÃO É UM PLATÔ. O roll sobe rápido para +3.21° (resposta
+      hidrostática) e depois DERIVA lentamente para +3.94° ao longo de ~40 s, sem
       evento aparente. Essa deriva é quase certamente artefato de bancada
       (barco flutuando livre num tanque finito), não dinâmica do casco. Por
       isso a métrica de validação usa uma JANELA RÁPIDA logo após o degrau
@@ -32,8 +32,9 @@ Demais correções herdadas da revisão anterior:
   - Coriolis pela parametrização geral de Fossen (correto p/ M não-diagonal).
 
 LIMITAÇÕES CONHECIDAS deste ensaio (ver relatório impresso ao rodar):
-  - Roll: validável só em ORDEM DE GRANDEZA. O degrau rápido (+2.9°) implica
-    GM_T≈2.0 m; a deriva tardia (~+5°) implica GM_T≈1.18 m (≈ atual). A faixa
+  - Roll: validável só em ORDEM DE GRANDEZA. O degrau rápido (+3.21°) implica
+    GM_T≈1.83 m; a deriva tardia (+3.94°) implica GM_T≈1.49 m. Nenhum dos dois
+    bate com o GM_T=1.177 usado no modelo (ver docs/CIRCULARIDADE.md). A faixa
     é a incerteza honesta deste log único.
   - Pitch: resposta ao pouso fica NO PISO DE RUÍDO → inconclusivo aqui.
   - BARO inútil para heave neste regime (ruído ±0.3 m, sem degrau de calado).
@@ -43,6 +44,7 @@ DEPS: pip install pymavlink numpy matplotlib scipy
 """
 
 import os
+import csv
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
@@ -327,6 +329,33 @@ def print_report(exp, sim_roll_fast, sim_pitch_fast):
     print(f"    status: {'INCONCLUSIVO (resposta < K·σ ruído)' if inconclusive else 'mensurável'}")
     print("──────────────────────────────────────────────────────────")
 
+def write_metrics_csv(exp, sim_roll_fast, sim_pitch_fast, eq_roll, eq_pitch, path):
+    """Grava em CSV as métricas do relatório de validação. Nenhum valor é recalculado
+    aqui: todos vêm dos mesmos dicts/variáveis que print_report já usa para imprimir —
+    ver RASTREABILIDADE.md seção 1 para a origem de cada um."""
+    mr, mp = exp['mr'], exp['mp']
+    inconclusive = abs(mp['step']) < PITCH_NOISE_K*mp['base_std']
+    rows = [
+        ('pouso_boot_detectado', f"{exp['t_land_boot']:.1f}", 's', 'print_report'),
+        ('roll_degrau_rapido_exp', f"{mr['step']:.2f}", 'graus', 'measure_step (FAST_WIN)'),
+        ('roll_degrau_rapido_sim', f"{sim_roll_fast:.2f}", 'graus', '__main__ (sim_roll_fast)'),
+        ('roll_erro_abs', f"{abs(sim_roll_fast-mr['step']):.2f}", 'graus', 'print_report'),
+        ('roll_GM_T_implicito_exp', f"{implied_GM_T(mr['step']):.2f}", 'm', 'implied_GM_T'),
+        ('GM_T_modelo_usado', f"{GM_T:.3f}", 'm', 'constante do script'),
+        ('roll_deriva_pos_pouso_slope', f"{mr['drift_slope']*1e3:.1f}", 'm-grau/s (x1e3)', 'measure_step (DRIFT_WIN)'),
+        ('roll_nivel_tardio', f"{mr['late']:.2f}", 'graus', 'measure_step (DRIFT_WIN)'),
+        ('pitch_degrau_rapido_exp', f"{mp['step']:.2f}", 'graus', 'measure_step (FAST_WIN)'),
+        ('pitch_degrau_rapido_sim', f"{sim_pitch_fast:.2f}", 'graus', '__main__ (sim_pitch_fast)'),
+        ('pitch_status', 'INCONCLUSIVO' if inconclusive else 'mensuravel', '-', 'print_report'),
+        ('equilibrio_analitico_roll', f"{eq_roll:.2f}", 'graus', '__main__ (fórmula fechada)'),
+        ('equilibrio_analitico_pitch', f"{eq_pitch:.2f}", 'graus', '__main__ (fórmula fechada)'),
+    ]
+    with open(path, 'w', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(['metric', 'valor', 'unidade', 'fonte'])
+        w.writerows(rows)
+    print(f"  -> {path}")
+
 # ══════════════════════════════════════════════════════════════════
 # OVERLAY
 # ══════════════════════════════════════════════════════════════════
@@ -396,14 +425,16 @@ if __name__ == '__main__':
     mfw = (t_sim >= fw[0]) & (t_sim < fw[1])
     sim_roll_fast  = np.rad2deg(eta_sim[3])[mfw].mean()
     sim_pitch_fast = np.rad2deg(eta_sim[4])[mfw].mean()
-    print(f"  Equilíbrio analítico (pousado): "
-          f"Roll={np.degrees(np.arcsin(R_PAD[1]*m_HUAUV/(GM_T*m_usv))):+.2f}°, "
-          f"Pitch={np.degrees(np.arcsin(-R_PAD[0]*m_HUAUV/(GM_L*m_usv))):+.2f}°")
+    eq_roll  = np.degrees(np.arcsin(R_PAD[1]*m_HUAUV/(GM_T*m_usv)))
+    eq_pitch = np.degrees(np.arcsin(-R_PAD[0]*m_HUAUV/(GM_L*m_usv)))
+    print(f"  Equilíbrio analítico (pousado): Roll={eq_roll:+.2f}°, Pitch={eq_pitch:+.2f}°")
 
     if os.path.isfile(LOG_PATH):
         print("\nCarregando dados experimentais...")
         exp = load_experimental(LOG_PATH)
         print_report(exp, sim_roll_fast, sim_pitch_fast)
+        write_metrics_csv(exp, sim_roll_fast, sim_pitch_fast, eq_roll, eq_pitch,
+                          os.path.join(RESULTS_DIR, 'metrics_overlay.csv'))
         print("\nGerando overlay...")
         plot_overlay(t_sim, eta_sim, exp)
     else:

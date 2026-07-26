@@ -1,7 +1,12 @@
 # RASTREABILIDADE.md — Origem de cada número impresso/plotado por `Overlay_SimVsExp.py`
 
-Todas as referências de linha são do arquivo `Overlay_SimVsExp.py` no commit `12e6d5a`
-(o mesmo texto existe, quase idêntico, em `Validacao_2026.py`, que é notado onde relevante).
+Todas as referências de linha das seções 1-5 são do arquivo `Overlay_SimVsExp.py` no commit
+`12e6d5a`, quando o arquivo ainda estava na raiz do repositório (o mesmo texto existe, quase
+idêntico, em `Validacao_2026.py`, que é notado onde relevante). Desde então o arquivo mudou de
+caminho para `scripts/Overlay_SimVsExp.py` (`docs/DECISOES.md`, entrada de reestruturação) e
+ganhou 2 linhas no bloco de configuração (`LOG_PATH`/`RESULTS_DIR`, mesma entrada) — os números de
+linha abaixo estão desatualizados em +2 a partir da seção de configuração; a seção 6 usa os números
+de linha atuais.
 
 ## 1. Números impressos no console
 
@@ -85,3 +90,40 @@ lógica sem função única compartilhada — uma mudança futura na janela ou n
 média em um lugar e não no outro produziria números console/PDF divergentes sem nenhum aviso.
 Não corrigido nesta fase (envolveria alterar a estrutura do código, fora do escopo de "correções
 mínimas").
+
+## 6. Reconciliação do degrau de roll: docstring "+2,9°" vs. saída real "+3,21°" (2026-07-26)
+
+A seção 2 já tinha identificado que o docstring não bate com a saída de `measure_step`. Esta
+entrada resolve a pergunta em aberto: **o docstring ficou obsoleto por uma mudança posterior, ou
+nunca bateu?**
+
+**Teste:** extraí o conteúdo de `Overlay_SimVsExp.py` exatamente como estava no commit `7d44c95`
+(2026-06-18, "Atualizado algoritmo de validação" — o commit que escreveu tanto o texto "v2 —
+auto-evento" do docstring quanto a lógica de `detect_event`/`measure_step` que hoje está em
+`scripts/Overlay_SimVsExp.py`), rodei essa versão exata (só ajustando o caminho de leitura do
+`.BIN`, sem tocar em `T_LAND_BOOT`, `EVENT_SEARCH`, `FAST_WIN`, `BASELINE_WIN` ou `DRIFT_WIN`, que
+conferi como idênticos aos atuais) contra `data/raw/00000180.BIN`.
+
+**Resultado:** `+3.21°` — o mesmo valor que a versão atual produz, não `+2.9°`.
+
+**Conclusão:** o docstring nunca refletiu a saída real do próprio script, nem no commit que o
+escreveu. Não é uma mudança de comportamento posterior tornando um texto antigo obsoleto — é uma
+imprecisão presente desde a origem (provavelmente uma leitura aproximada do gráfico, escrita em
+prosa, nunca sincronizada com o número exato que `measure_step` calcula). O mesmo vale para o
+"~+5°" da deriva tardia (valor real: `+3.94°`, seção 2).
+
+**Correção aplicada** (`scripts/Overlay_SimVsExp.py`, commit desta fase): as duas ocorrências dos
+valores aproximados foram substituídas pelos valores reais medidos, e o texto que dizia
+"GM_T≈1.18 m (≈ atual)" — que dependia do valor errado de "~+5°" e sugeria falsamente que a deriva
+tardia bate com o `GM_T` do modelo — foi corrigido para "GM_T≈1.49 m", com nota explícita de que
+nenhum dos dois GM_T implícitos (1.83 m do degrau rápido, 1.49 m da deriva) bate com o `GM_T=1.177`
+usado no modelo, apontando para `docs/CIRCULARIDADE.md`.
+
+| | Antes (impreciso, desde `7d44c95`) | Depois (medido) |
+|---|---|---|
+| Degrau rápido | "~+2.9°" | "+3.21°" |
+| Nível de deriva tardia | "~+5°" | "+3.94°" |
+| `GM_T` implícito (degrau rápido) | "≈2.0 m" | "≈1.83 m" |
+| `GM_T` implícito (deriva) | "≈1.18 m (≈ atual)" | "≈1.49 m" (sem a alegação de bater com o atual) |
+
+Linhas atuais (`scripts/Overlay_SimVsExp.py`, pós-correção): docstring linhas 16-17 e 35-37.

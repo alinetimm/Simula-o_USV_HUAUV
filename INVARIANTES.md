@@ -47,6 +47,21 @@ separados).
 `README.md` seção 5 e `docs/AUDITORIA_ENTRADA.md`. Não introduzir uma segunda instância do mesmo
 problema achando que a primeira já "abriu precedente".
 
+## Parâmetro do modelo não é ajustado para casar com o resultado que ele deveria validar
+
+Se um parâmetro físico precisa mudar, a justificativa tem que ser independente do ensaio que o
+script depois usa para validar — vir de CAD, medição direta, ou literatura, nunca de "este valor
+faz o erro cair". Antes de mudar uma constante física em `scripts/*.py`, perguntar: essa mudança
+foi motivada por olhar o resultado da comparação sim-vs-exp? Se sim, é este mesmo problema de novo.
+
+**Violação conhecida e registrada:** `GM_T = 1.177` em `scripts/Overlay_SimVsExp.py:82`. O commit
+que o introduziu (`2b6c6a4`, 2026-05-20) tinha o comentário `# m (era 0.603 — corrigido pelo
+ensaio)` — removido na reescrita seguinte (`7d44c95`, 2026-06-18) sem o valor mudar. `docs/CIRCULARIDADE.md`
+quantifica: variar `GM_T` entre 0.603 e 2.0 muda o erro de validação reportado de 5,03° para 0,25°;
+o valor usado (1.177, erro 1,62°) fica entre o valor pré-ensaio e o valor de melhor ajuste. Isso é
+diferente da violação de `DIST_AMPLITUDES` acima (que é sobre reuso do mesmo arquivo, não sobre o
+parâmetro em si ter sido escolhido olhando o erro) — as duas coexistem e não se substituem.
+
 ## Qualquer mudança que altere saída numérica precisa de justificativa registrada
 
 Se um commit muda qualquer número que os scripts imprimem ou gravam — não só parâmetros do

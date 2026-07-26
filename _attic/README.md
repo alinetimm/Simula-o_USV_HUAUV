@@ -8,26 +8,32 @@ Hydrone que ficou para trás** quando o restante do material do Hydrone foi migr
 script que não existe mais neste repositório (foi migrado) ou por uma versão antiga de um script
 que ainda está aqui mas cujo comportamento atual não reproduz mais esse arquivo.
 
-**Nenhum destes 29 itens estava na lista de migração original.** Foram descobertos durante a
-reestruturação. Recomendação: revisar e decidir se acompanham o material do Hydrone para
-`Validacao_modelo_hydrone` (que ainda não recebeu push — está preparado localmente).
+**Nenhum destes itens estava na lista de migração original de item 1.** Foram descobertos durante
+a reestruturação (29 ao todo). Doze já foram migrados para `Validacao_modelo_hydrone` (ver seção
+"Migrados" abaixo, `docs/DECISOES.md`); os 17 restantes seguem em quarentena aqui.
 
-## (A) Material do Hydrone não incluído na migração original
+## Migrados para `Validacao_modelo_hydrone` (2026-07-26, fase de auditoria de parâmetros)
+
+Estes 12 itens eram evidência do Hydrone (não lixo/duplicata), confirmados por conteúdo e não só
+por nome, e foram extraídos com `git filter-repo` (autoria/data preservadas) e mesclados no clone
+local de `Validacao_modelo_hydrone` — **ainda não empurrado ao remoto**. Ver `docs/DECISOES.md`
+para o relato completo, incluindo a colisão com `metricas_validacao.csv` (já existia no destino,
+resolvida a favor do conteúdo mais completo — que era o de `Validacao_USV`, não o do destino, ao
+contrário do padrão das colisões da migração anterior).
+
+- `AUDITORIA_MODELO.csv`, `TABELA_VALIDACOES.csv`, `RELATORIO_VALIDACAO.txt`,
+  `RELATORIO_VALIDACAO_REGIMES.txt`, `metricas_validacao.csv`, `Hydrone_Validacao_Metodologia.docx`
+- `ensaio_completo_overlay.png`, `overlay_estrutural_ÁGUA_AR.png`, `overlay_estrutural_AR_ÁGUA.png`,
+  `parte_D_identificacao.png`, `parte_E_acoplado.png`, `parte_F_ge.png`
+
+## (A) Material do Hydrone ainda não migrado (quarentena)
 
 | Item | Por que parece ser do Hydrone |
 |---|---|
-| `AUDITORIA_MODELO.csv` | Tabela de auditoria de parâmetros do CAD do Hydrone (massa, inércias, CoB/CoG, coeficientes rotacionais identificados em `parte_D`/`parte_E`, migrados). |
-| `TABELA_VALIDACOES.csv` | Tabela "o que os ensaios do Hydrone permitem validar" (travessia ar-água, log_498, etc.). |
-| `RELATORIO_VALIDACAO.txt` | Título literal: "MODELO DINÂMICO DO VEÍCULO HÍBRIDO AÉREO-SUBAQUÁTICO HYDRONE J v1". |
-| `RELATORIO_VALIDACAO_REGIMES.txt` | Título literal: "Hydrone J v1", referencia `modelo_congelado.py` (migrado). |
-| `metricas_validacao.csv` | Colunas (`amp_ratio`, `categoria`, `INCONCLUSIVO_SEM_EXCITACAO`) batem exatamente com a saída de `metrics.py`/`validation_decision.py` (migrados). |
-| `Hydrone_Validacao_Metodologia.docx` | Documento de metodologia do Hydrone (não é documentação de gestão — ver decisão do item 5). |
 | `Autonomia de decolagem e pouso do Hydrone.pdf` | Título literal menciona o Hydrone. |
-| `log_498_UnknownDate__{FILE,MSG,PARM,RCIN,RCOU}.csv` (5 arquivos) | Duplicatas byte-a-byte de arquivos já presentes em `csv_out/`, que **foi** migrado. Confirmado com `diff -q` antes de mover. |
-| `ensaio_completo_overlay.png`, `overlay_estrutural_ÁGUA_AR.png`, `overlay_estrutural_AR_ÁGUA.png` | Saídas do `parte_C_overlay_estrutural.py`/`generate_results.py` (migrados) — nenhum script restante neste repositório as gera. |
-| `parte_D_identificacao.png`, `parte_E_acoplado.png`, `parte_F_ge.png` | Saídas de `parte_D_reparametrizado.py`, `parte_E_acoplamento.py`, `parte_F_efeito_solo.py` (migrados). |
-| `1_simulacao_1kg_paper.pdf` … `5_overlay_sim10kg_vs_experimento.pdf` (5 arquivos) | Sequência de figuras de referência comparando 1 kg (massa do artigo) vs 10 kg (Hydrone atual) — nenhum script presente neste repositório os gera. |
-| `simulacao_hydrone.pdf`, `validacao_congelado.pdf`, `experimento.pdf`, `fig1_missao_completa.pdf`, `fig3_submerso_quantitativo.pdf` | Nomes e conteúdo (missão completa, submerso) apontam para o Hydrone; nenhum script presente os gera. |
+| `log_498_UnknownDate__{FILE,MSG,PARM,RCIN,RCOU}.csv` (5 arquivos) | Duplicatas byte-a-byte de arquivos já presentes em `csv_out/`, que **foi** migrado. Confirmado com `diff -q` antes de mover. Não migrados porque são cópias redundantes — o conteúdo já está no destino via `csv_out/`, migrar de novo só duplicaria histórico sem adicionar informação. |
+| `1_simulacao_1kg_paper.pdf` … `5_overlay_sim10kg_vs_experimento.pdf` (5 arquivos) | Sequência de figuras de referência comparando 1 kg (massa do artigo) vs 10 kg (Hydrone atual) — nenhum script presente neste repositório os gera. Não confirmado como "evidência" vs. "material de apresentação"; não migrado nesta fase por falta desse julgamento. |
+| `simulacao_hydrone.pdf`, `validacao_congelado.pdf`, `experimento.pdf`, `fig1_missao_completa.pdf`, `fig3_submerso_quantitativo.pdf` | Nomes e conteúdo (missão completa, submerso) apontam para o Hydrone; nenhum script presente os gera. Mesma ressalva acima. |
 
 ## (B) Saídas órfãs do próprio USV WhiteBoat (script mudou, saída antiga ficou)
 

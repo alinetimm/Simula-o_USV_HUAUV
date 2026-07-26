@@ -121,3 +121,72 @@ auditoria anterior a este documento e a `INVARIANTES.md` existirem. Registrado a
 conhecida do invariante "nenhuma métrica é escrita a mão em documento" (`INVARIANTES.md`). Não
 corrigido nesta data — a correção correta é fazer `scripts/Overlay_SimVsExp.py` gravar essas
 métricas em arquivo (o script já as calcula; só não as grava), não editar o CSV à mão de novo.
+
+## 2026-07-26 — Auditoria de parâmetros e reenquadramento
+
+### `docs/DIVERGENCIA_PARAMETROS.md`
+
+Matriz de constantes físicas dos 8 scripts em `scripts/`. Achado central: três gerações de
+parâmetros coexistem — "dissertação" (`m_usv=21.987`, `GM_T=0.65`, commit `cf9b18f`,
+2025-09-17, commit inicial do repositório), "defesa" (`GM_T=0.603`, `GM_L=2.65`, mesma
+massa/inércia antiga, commit `c81df59`, 2026-01-20, que introduziu `Cenarios_Metodos_Tipos.py` e
+`Analise_Sensibilidade_2.0.py`) e "validação de campo" (massa/inércia do CAD atualizado,
+`GM_T=1.177`, commit `2b6c6a4`, 2026-05-20, que introduziu `Overlay_SimVsExp.py` e
+`Validacao_2026.py`). `Validacao_2026.py` é híbrido (massa nova, `GM_T` da geração "defesa").
+Achado secundário, não coberto por auditoria anterior: `Analise_Sensibilidade_2.0.py` tem os dois
+termos de acoplamento heave-pitch (`Z_q_lin` no amortecimento, `MA[2,4]` na massa adicionada) com
+sinal invertido em relação aos outros 7 scripts. Não corrigido — fora do escopo desta fase
+(instrução explícita de não alterar valores/lógica); precisa de revisão humana.
+
+### `docs/CIRCULARIDADE.md`
+
+`git log -S"1.177" --follow -- scripts/Overlay_SimVsExp.py` encontrou o comentário original do
+commit de introdução (`2b6c6a4`, 2026-05-20): `GM_T = 1.177 # m (era 0.603 — corrigido pelo
+ensaio)`. O valor nunca mudou desde então; o comentário foi reescrito em `7d44c95` (2026-06-18)
+removendo a frase "corrigido pelo ensaio". Quantificado com cópias temporárias em `/tmp` (nenhum
+arquivo do repositório alterado): `GM_T=0.603` → erro de validação 5,03°; `GM_T=1.177` (valor
+atual) → 1,62°; `GM_T=2.0` (o que o próprio docstring diz que o degrau sugere) → 0,25°, o melhor
+ajuste dos três. Adicionado como terceira circularidade conhecida em `INVARIANTES.md`.
+
+### Reconciliação do docstring (docs/RASTREABILIDADE.md seção 6)
+
+Testei se o docstring de `scripts/Overlay_SimVsExp.py` ("+2,9°", "~+5°") ficou obsoleto por uma
+mudança posterior no código, rodando o conteúdo exato do arquivo no commit que escreveu esse texto
+(`7d44c95`) contra `data/raw/00000180.BIN`: produz `+3,21°`, não `+2,9°`. Ou seja, o texto nunca
+bateu com a saída do próprio script, desde a origem — não é uma mudança que o tornou obsoleto.
+Corrigido `scripts/Overlay_SimVsExp.py` (docstring apenas, sem tocar lógica/parâmetros): "+2,9°" →
+"+3,21°", "~+5°" → "+3,94°", "GM_T≈2.0 m"/"GM_T≈1.18 m (≈ atual)" → "GM_T≈1.83 m"/"GM_T≈1.49 m"
+(removida a alegação de que a deriva bate com o valor atual — não bate). Confirmado que a saída
+numérica do script não mudou (só o texto do docstring, que não afeta execução).
+
+### `results/metrics_overlay.csv` — correção da violação registrada
+
+`scripts/Overlay_SimVsExp.py` passou a gravar as métricas do relatório em
+`results/metrics_overlay.csv` (função `write_metrics_csv`, reaproveitando os mesmos
+dicts/variáveis de `print_report`, nenhum valor recalculado). `baseline/metrics_summary.csv`
+substituído pela saída gerada. Comparação com o arquivo transcrito à mão anteriormente: **nenhum
+valor numérico difere** nas 13 métricas em comum; o arquivo antigo tinha 2 linhas a mais
+(`roll_sim_fast_sem_disturbio_tanque`, `pitch_sim_fast_sem_disturbio_tanque`) de um teste manual
+pontual (`ENABLE_TANK_DISTURBANCE=False`) que não faz parte da execução normal do script — não
+reproduzidas no CSV gerado, e não deveriam ser (não é uma métrica que o script calcula por padrão).
+
+### Migração de evidência do Hydrone em `_attic/`
+
+12 dos 29 itens de `_attic/` (ver `_attic/README.md` para a lista) migrados para
+`Validacao_modelo_hydrone` com `git filter-repo` (autoria/data preservadas, incluindo o caminho
+histórico `Simula-o_USV_HUAUV/*` para os PNGs que passaram por essa renomeação). Colisão:
+`metricas_validacao.csv` já existia no destino (commit `e009ac7`, 2026-06-28, formato antigo sem
+`categoria`/`amp_ratio`/`justificativa`).
+
+**Erro cometido e corrigido nesta mesma sessão:** resolvi a colisão inicialmente a favor do
+destino (`--ours`), presumindo (sem checar) que era a versão mais recente/completa — mesma
+suposição que tinha sido correta nas colisões da migração anterior, mas errada aqui. Conferindo
+`metrics.py` (já migrado), a função `build_table` produz exatamente as colunas do lado de
+`Validacao_USV` (`categoria`, `amp_ratio`, `sensor`, `justificativa`), não as do destino. Corrigido
+com um commit seguinte antes de qualquer push. Lição registrada: checar contra o código
+já-migrado, não assumir por data do commit de importação.
+
+Os 17 itens restantes de `_attic/` continuam em quarentena — 5 são duplicatas confirmadas
+(`log_498_UnknownDate__*.csv`, já presentes em `csv_out/` migrado), os demais 12 não foram
+migrados por falta de julgamento sobre se são evidência ou material de apresentação (ver
+`_attic/README.md`).
