@@ -1,0 +1,16 @@
+metrica,valor,unidade,fonte
+pouso_boot_detectado,66.8,s,Overlay_SimVsExp.py print_report (detect_event)
+roll_degrau_rapido_exp,3.21,graus,Overlay_SimVsExp.py measure_step (FAST_WIN)
+roll_degrau_rapido_sim,4.83,graus,Overlay_SimVsExp.py sim_roll_fast
+roll_erro_abs,1.62,graus,abs(sim-exp)
+roll_GM_T_implicito_exp,1.83,m,Overlay_SimVsExp.py implied_GM_T(mr.step)
+GM_T_modelo_usado,1.177,m,Overlay_SimVsExp.py linha 80
+roll_deriva_pos_pouso_slope,38.3,m-grau/s (x1e3),Overlay_SimVsExp.py measure_step (DRIFT_WIN)
+roll_nivel_tardio,3.94,graus,Overlay_SimVsExp.py measure_step (DRIFT_WIN)
+pitch_degrau_rapido_exp,0.52,graus,Overlay_SimVsExp.py measure_step (FAST_WIN)
+pitch_degrau_rapido_sim,-3.05,graus,Overlay_SimVsExp.py sim_pitch_fast
+pitch_status,INCONCLUSIVO,-,abs(step) < 1.5*baseline_std
+equilibrio_analitico_roll,5.00,graus,Overlay_SimVsExp.py __main__ (formula fechada)
+equilibrio_analitico_pitch,-2.83,graus,Overlay_SimVsExp.py __main__ (formula fechada)
+roll_sim_fast_sem_disturbio_tanque,4.92,graus,teste desta auditoria (ENABLE_TANK_DISTURBANCE=False)
+pitch_sim_fast_sem_disturbio_tanque,-2.85,graus,teste desta auditoria (ENABLE_TANK_DISTURBANCE=False)

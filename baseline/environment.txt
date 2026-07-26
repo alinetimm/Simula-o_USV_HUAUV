@@ -1,0 +1,17 @@
+Baseline capturado em: 2026-07-26
+Commit auditado: 12e6d5aa9b91a4be611181ea5282d03918e5a409 (branch master, 2026-06-24 14:37:44 -0300)
+
+Ambiente de reprodução (venv limpo, nao commitado):
+  python: 3.10.12 (/usr/bin/python3)
+  numpy: 2.2.6
+  scipy: 1.15.3
+  matplotlib: 3.10.9
+  pymavlink: 2.4.49
+  pandas: 2.3.3
+
+Gerado por:
+  Overlay_SimVsExp.py         -> overlay_simvsexp_stdout.txt
+  Validacao_2026.py           -> validacao_2026_stdout.txt
+  inventario_logs.py          -> inventario_logs_stdout.txt (analise dos 6 .BIN, ver INVENTARIO_LOGS.md)
+
+Ver REPRO_LOG.md para o procedimento completo de reproducao.

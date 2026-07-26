@@ -1,0 +1,56 @@
+Iniciando simulações para 5 cenários...
+Parâmetros atualizados: m_usv = 24.378 kg | I_xx = 3.951 | I_yy = 2.246 | I_zz = 5.864 kg·m²
+Z_qdot = -3.1107 | Z_q = -1.9846
+Perturbação ambiental: ATIVADA | 8 componentes | f ∈ [0.1, 1.0] Hz
+
+>>> Simulando Cenário: Nominal (Pos: [ 0.   0.  -0.2])
+   |-- Solver: RK23 OK
+   |-- Solver: RK45 OK
+   |-- Solver: DOP853 OK
+   |-- Gerando gráficos...
+ -> Salvo: Nominal_LinearPos_Landing.pdf
+ -> Salvo: Nominal_AngularPos_Landing.pdf
+ -> Salvo: Nominal_LinearPos_Takeoff.pdf
+ -> Salvo: Nominal_AngularPos_Takeoff.pdf
+
+>>> Simulando Cenário: Longitudinal_Fwd (Pos: [ 0.319  0.    -0.2  ])
+   |-- Solver: RK23 OK
+   |-- Solver: RK45 OK
+   |-- Solver: DOP853 OK
+   |-- Gerando gráficos...
+ -> Salvo: Longitudinal_Fwd_LinearPos_Landing.pdf
+ -> Salvo: Longitudinal_Fwd_AngularPos_Landing.pdf
+ -> Salvo: Longitudinal_Fwd_LinearPos_Takeoff.pdf
+ -> Salvo: Longitudinal_Fwd_AngularPos_Takeoff.pdf
+
+>>> Simulando Cenário: Transversal_Stbd (Pos: [ 0.    0.25 -0.2 ])
+   |-- Solver: RK23 OK
+   |-- Solver: RK45 OK
+   |-- Solver: DOP853 OK
+   |-- Gerando gráficos...
+ -> Salvo: Transversal_Stbd_LinearPos_Landing.pdf
+ -> Salvo: Transversal_Stbd_AngularPos_Landing.pdf
+ -> Salvo: Transversal_Stbd_LinearPos_Takeoff.pdf
+ -> Salvo: Transversal_Stbd_AngularPos_Takeoff.pdf
+
+>>> Simulando Cenário: Diagonal_Ant (Pos: [ 0.319  0.25  -0.2  ])
+   |-- Solver: RK23 OK
+   |-- Solver: RK45 OK
+   |-- Solver: DOP853 OK
+   |-- Gerando gráficos...
+ -> Salvo: Diagonal_Ant_LinearPos_Landing.pdf
+ -> Salvo: Diagonal_Ant_AngularPos_Landing.pdf
+ -> Salvo: Diagonal_Ant_LinearPos_Takeoff.pdf
+ -> Salvo: Diagonal_Ant_AngularPos_Takeoff.pdf
+
+>>> Simulando Cenário: Diagonal_Post (Pos: [-0.319 -0.25  -0.2  ])
+   |-- Solver: RK23 OK
+   |-- Solver: RK45 OK
+   |-- Solver: DOP853 OK
+   |-- Gerando gráficos...
+ -> Salvo: Diagonal_Post_LinearPos_Landing.pdf
+ -> Salvo: Diagonal_Post_AngularPos_Landing.pdf
+ -> Salvo: Diagonal_Post_LinearPos_Takeoff.pdf
+ -> Salvo: Diagonal_Post_AngularPos_Takeoff.pdf
+
+Processo concluído.

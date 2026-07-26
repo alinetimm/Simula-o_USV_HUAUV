@@ -1,0 +1,26 @@
+Rodando simulação Diagonal Anterior...
+  Status: The solver successfully reached the end of the integration interval. | nfev=8249
+  Equilíbrio analítico (pousado): Roll=+5.00°, Pitch=-2.83°
+
+Carregando dados experimentais...
+
+── RELATÓRIO DE VALIDAÇÃO (degrau de pouso) ──────────────
+  Pouso (boot): 66.8 s  [auto (Δroll_det=+3.23°)]
+  Bias removido: Roll=-5.58°  Pitch=+3.57°
+
+  ROLL
+    degrau rápido  exp = +3.21° ± 0.71  (janela (2.0, 7.0) s, n=250)
+    degrau rápido  sim = +4.83°   ->  erro = 1.62°
+    GM_T implícito p/ casar o exp = 1.83 m  (modelo usa 1.177 m)
+    [!] DERIVA pós-pouso = +38.3 m°/s (nível tardio +3.94°). Fase pousada NÃO é platô — provável artefato de barco não restrito; deriva ignorada na métrica.
+
+  PITCH
+    degrau rápido  exp = +0.52° ± 0.57  (ruído baseline σ=0.66)
+    degrau rápido  sim = -3.05°
+    status: INCONCLUSIVO (resposta < K·σ ruído)
+──────────────────────────────────────────────────────────
+
+Gerando overlay...
+  -> DiagAnt_Angular_SimVsExp.pdf
+
+Concluído.
