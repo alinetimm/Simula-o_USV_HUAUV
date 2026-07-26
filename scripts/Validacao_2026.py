@@ -4,6 +4,9 @@ from scipy.integrate import solve_ivp
 import os
 import time
 
+SCRIPT_DIR  = os.path.dirname(os.path.abspath(__file__))
+RESULTS_DIR = os.path.join(os.path.dirname(SCRIPT_DIR), 'results')
+
 # ═══════════════════════════════════════════════════════════════════
 # PARÂMETROS ATUALIZADOS — CAD (VS modelagem.SLDASM, SolidWorks)
 # ═══════════════════════════════════════════════════════════════════
@@ -289,7 +292,7 @@ def create_comparison_plot(results_dict, t_eval, plot_type, title, filename):
     
     axes[-1].set_xlabel('Tempo [s]')
     plt.tight_layout()
-    plt.savefig(filename, dpi=300)
+    plt.savefig(os.path.join(RESULTS_DIR, filename), dpi=300)
     plt.close(fig)
     print(f" -> Salvo: {filename}")
 

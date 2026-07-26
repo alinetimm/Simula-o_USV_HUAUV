@@ -51,8 +51,10 @@ from scipy.ndimage import uniform_filter1d
 # ══════════════════════════════════════════════════════════════════
 # CONFIGURAÇÃO
 # ══════════════════════════════════════════════════════════════════
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-LOG_PATH   = os.path.join(SCRIPT_DIR, '00000180.BIN')
+SCRIPT_DIR  = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT   = os.path.dirname(SCRIPT_DIR)
+LOG_PATH    = os.path.join(REPO_ROOT, 'data', 'raw', '00000180.BIN')
+RESULTS_DIR = os.path.join(REPO_ROOT, 'results')
 
 # Instante do pouso (s desde boot):
 #   None  -> detecção automática (recomendado)
@@ -365,7 +367,7 @@ def plot_overlay(t_sim, eta_sim, exp, prefix='DiagAnt'):
              f'GM_T_implícito(roll)={implied_GM_T(mr["step"]):.2f} m',
              fontsize=8, color='#444', va='bottom', style='italic', family='monospace')
     plt.tight_layout(rect=[0, 0.05, 1, 1])
-    fname = f'{prefix}_Angular_SimVsExp.pdf'
+    fname = os.path.join(RESULTS_DIR, f'{prefix}_Angular_SimVsExp.pdf')
     plt.savefig(fname, dpi=300, bbox_inches='tight'); plt.close()
     print(f"  -> {fname}")
 
@@ -411,6 +413,7 @@ if __name__ == '__main__':
         ax.plot(t_sim, np.rad2deg(eta_sim[4]), label='Pitch', lw=1.8)
         ax.set_xlabel('Tempo [s]'); ax.set_ylabel('Ângulo [graus]')
         ax.legend(); ax.grid(True, ls=':', alpha=0.5)
-        plt.tight_layout(); plt.savefig('DiagAnt_Simulacao.pdf', dpi=300); plt.close()
-        print("  -> DiagAnt_Simulacao.pdf")
+        out = os.path.join(RESULTS_DIR, 'DiagAnt_Simulacao.pdf')
+        plt.tight_layout(); plt.savefig(out, dpi=300); plt.close()
+        print(f"  -> {out}")
     print("\nConcluído.")
