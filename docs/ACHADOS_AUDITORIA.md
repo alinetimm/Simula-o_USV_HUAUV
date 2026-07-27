@@ -251,3 +251,55 @@ Uma fase que use este documento só está concluída quando:
 - A tabela de validação reproduz os erros da seção 5: roll de 0% a 9% em quatro eventos, pitch de
   −15% a +1% em três eventos, período 4%.
 - Toda diferença em relação a `baseline/` está explicada por escrito.
+
+## 12. Correção — incoerência entre predição analítica e simulação 6-GDL
+
+Detectada em 2026-07-27, depois da fase que implementou src/hydro.py e src/predicao.py.
+
+### 12.1 O termo restaurador usa a massa errada
+
+`scripts/Overlay_SimVsExp.py` linha 142 calcula o momento restaurador como
+`gv[3] = GM_T·m_usv·g·sin(phi)`. Quando o HUAUV está pousado, o volume deslocado
+suporta `m_usv + m_HUAUV` = 34,378 kg, não `m_usv` = 24,378 kg. A rigidez em roll
+está subestimada em 41%.
+
+Prova aritmética: o equilíbrio analítico impresso pelo script, 2,99°, é
+exatamente 2,12° × (34,378 / 24,378) = 2,9897°, onde 2,12° é a predição de
+`src/predicao.py`, que usa a massa total. O mesmo vale para pitch: 2,61° =
+1,85° × 1,41.
+
+Correto: `gv[3] = GM_T·(m_usv + m_pousado(t))·g·sin(phi)`, com `m_pousado(t)`
+igual a `m_HUAUV` enquanto o veículo está no convés e zero antes do contato.
+A rigidez restauradora muda no instante do toque, e essa mudança é parte da
+física do evento.
+
+`src/predicao.py` já está correto e NÃO deve ser alterado.
+
+### 12.2 Braço de alavanca trocado nas figuras 6.5 e 6.6
+
+`scripts/fig_6_5_convergencia_gmt.py` define `R_PAD_Y = 1.27616/4` e
+`scripts/fig_6_6_sensibilidade.py` define `Y_PAD = 1.27616/4`. Isso é `L/4`,
+o braço longitudinal. O braço transversal do roll é `B/4` = 1,000/4 = 0,250 m.
+Ambos também usam `M_USV` no lugar de `M_USV + M_HUAUV`, mesma causa de 12.1.
+
+### 12.3 Discrepância de medição no pitch
+
+Para o evento de `00000180.BIN` em t=66,8 s, `measure_step` em
+`Overlay_SimVsExp.py` reporta pitch = +0,52° e classifica INCONCLUSIVO,
+enquanto `detectar_degraus` em `src/eventos.py` reporta −1,78°. Sinal e
+magnitude divergem. Não reconciliado.
+
+### 12.4 Critérios de aceitação adicionais
+
+Todo trabalho posterior a esta seção só está concluído quando, além da seção 11:
+
+- O equilíbrio estático da simulação 6-GDL, com o HUAUV pousado no offset
+  nominal, reproduz a predição de `src/predicao.py` dentro de 1%.
+  Alvos: roll 2,12°, pitch 1,85°.
+- Todo script que calcula braço de alavanca para roll usa `B/4`, e para pitch
+  usa `L/4`. Verificar um a um.
+- Todo cálculo de rigidez restauradora com o HUAUV pousado usa
+  `m_usv + m_HUAUV`. Verificar um a um.
+- `measure_step` e `detectar_degraus` produzem o mesmo degrau, em sinal e
+  magnitude dentro de 10%, para o mesmo evento. Se não produzirem, a causa
+  deve ser identificada antes de qualquer número ser reportado.
