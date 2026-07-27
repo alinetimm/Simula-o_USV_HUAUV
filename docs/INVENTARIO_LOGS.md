@@ -10,16 +10,23 @@ buscado excluindo ±15 s ao redor do primeiro, para checar se existe um degrau d
 Data/hora vêm da primeira mensagem `GPS` com `Status>=3` (fix 3D), convertendo `GWk`/`GMS`
 (semana GPS / milissegundos da semana) para UTC via época GPS 1980-01-06.
 
+**Correção (2026-07-27, `docs/ACHADOS_AUDITORIA.md`):** os horários abaixo estavam 18 s
+adiantados — a conversão original não subtraía o offset GPS→UTC de segundos bissextos (18 s
+acumulados desde 1980, sem novo bissexto desde 2016). Confirmado batendo a subtração com os
+horários independentemente re-derivados em `docs/ACHADOS_AUDITORIA.md`. Tabela corrigida abaixo;
+os instantes em "tempo de boot" (coluna Duração, coluna de evento) não são afetados — só a
+conversão para UTC.
+
 ## Tabela-resumo
 
 | Log | Duração (boot) | Data/hora (GPS, UTC) | Lat/Lng 1º fix | Evento principal (detect_event) | Sustentado? | Compatível com POUSO | Compatível com DECOLAGEM |
 |---|---|---|---|---|---|---|---|
-| 00000178.BIN | 261.0–338.3 s (77.2 s) | 2026-05-13 13:53:51 | ~(0, 0)* | t=333.0s, Δ=−3.17° | não verificável (log acaba 5s depois) | não | possível (sinal invertido) |
-| 00000179.BIN | 56.2–106.1 s (49.8 s) | 2026-05-13 13:56:05 | ~(0, 0)* | t=94.1s, Δ=−1.71° | não verificável (log acaba 12s depois) | não | possível (sinal invertido); 2º evento oposto em t=64.3s Δ=+1.42° |
-| **00000180.BIN** | 53.1–214.1 s (160.9 s) | 2026-05-13 13:57:48 | ~(0, 0)* | t=66.8s, Δ=+3.23° | **sim** (−2.45° vs −1.70° nível absoluto) | **sim** | não |
-| 00000181.BIN | 187.3–233.4 s (46.2 s) | 2026-05-13 14:03:36 | ~(0, 0)* | t=207.4s, Δ=+2.16° | **sim** (+2.28° vs +2.41°) | **sim** | não |
-| 00000182.BIN | 41.4–94.0 s (52.6 s) | 2026-05-13 14:05:05 | ~(0, 0)* | t=52.7s, Δ=+0.96° | sim, mas amplitude pequena | fraco/marginal | 2º evento oposto em t=85.9s Δ=−0.59° — candidato a decolagem |
-| 00000183.BIN | 309.9–743.8 s (433.9 s) | 2026-05-13 14:11:07 | ~(0, 0)* | t=738.7s, Δ=+43.47° | não verificável (log acaba 5s depois) | **amplitude incompatível com o regime hidrostático visto em 180/181 (~2–3°); provável evento diferente (manuseio manual/queda), não um pouso controlado** | não |
+| 00000178.BIN | 261.0–338.3 s (77.2 s) | 2026-05-13 13:53:33 | ~(0, 0)* | t=333.0s, Δ=−3.17° | não verificável (log acaba 5s depois) | não | possível (sinal invertido) |
+| 00000179.BIN | 56.2–106.1 s (49.8 s) | 2026-05-13 13:55:47 | ~(0, 0)* | t=94.1s, Δ=−1.71° | não verificável (log acaba 12s depois) | não | possível (sinal invertido); 2º evento oposto em t=64.3s Δ=+1.42° |
+| **00000180.BIN** | 53.1–214.1 s (160.9 s) | 2026-05-13 13:57:30 | ~(0, 0)* | t=66.8s, Δ=+3.23° | **sim** (−2.45° vs −1.70° nível absoluto) | **sim** | não |
+| 00000181.BIN | 187.3–233.4 s (46.2 s) | 2026-05-13 14:03:18 | ~(0, 0)* | t=207.4s, Δ=+2.16° | **sim** (+2.28° vs +2.41°) | **sim** | não |
+| 00000182.BIN | 41.4–94.0 s (52.6 s) | 2026-05-13 14:04:47 | ~(0, 0)* | t=52.7s, Δ=+0.96° | sim, mas amplitude pequena | fraco/marginal | 2º evento oposto em t=85.9s Δ=−0.59° — candidato a decolagem |
+| 00000183.BIN | 309.9–743.8 s (433.9 s) | 2026-05-13 14:10:49 | ~(0, 0)* | t=738.7s, Δ=+43.47° | não verificável (log acaba 5s depois) | **amplitude incompatível com o regime hidrostático visto em 180/181 (~2–3°); provável evento diferente (manuseio manual/queda), não um pouso controlado** | não |
 
 \* Lat/Lng do fix ficam em torno de (−0.0000032°, −0.0000052°), ou seja, essencialmente a origem
 (0°N, 0°E). Isso **não** é a localização real do ensaio — é o comportamento típico de um receptor

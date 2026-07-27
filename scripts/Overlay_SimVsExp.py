@@ -44,6 +44,7 @@ DEPS: pip install pymavlink numpy matplotlib scipy
 """
 
 import os
+import sys
 import csv
 import numpy as np
 import matplotlib.pyplot as plt
@@ -55,6 +56,9 @@ from scipy.ndimage import uniform_filter1d
 # ══════════════════════════════════════════════════════════════════
 SCRIPT_DIR  = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT   = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, os.path.join(REPO_ROOT, 'src'))
+from hydro import hidrostatica
+from eventos import detectar_degraus
 LOG_PATH    = os.path.join(REPO_ROOT, 'data', 'raw', '00000180.BIN')
 RESULTS_DIR = os.path.join(REPO_ROOT, 'results')
 
@@ -73,7 +77,7 @@ DRIFT_WIN    = ( 5.0, 45.0)   # deriva pós-pouso (só diagnóstico)
 PITCH_NOISE_K = 1.5           # |Δpitch| < K·σ -> declara inconclusivo
 
 # Cenário: Diagonal Anterior — pouso em [L/4, B/4, -0.2]
-L, B = 1.276, 1.000
+L, B = 1.27616, 1.000  # L: [DESENHO], docs/ACHADOS_AUDITORIA.md seção 2
 R_PAD = np.array([L/4, B/4, -0.2])
 
 # ── Parâmetros do modelo ──────────────────────────────────────────
@@ -81,10 +85,14 @@ m_usv    = 24.37837
 I_xx_cad = 3.95093
 I_yy_cad = 2.24630
 I_zz_cad = 5.86435
-GM_T     = 1.177     # ver relatório: degrau rápido sugere ~2.0 m (conv. modelo)
-GM_L     = 2.65      # não validável neste log (pitch no ruído)
-diam_casco = 0.20
-A_wp     = 2 * L * diam_casco
+# GM_T, GM_L, A_wp: derivados da geometria do casco (docs/ACHADOS_AUDITORIA.md
+# seção 3), não mais constantes digitadas. GM_T era 1.177 (ajustado ao ensaio,
+# ver docs/CIRCULARIDADE.md); GM_L era 2.65; A_wp era 2*L*0.20 (aproximação).
+# s, d, KG: [DESENHO]/[CALCULADO], ver mesmo documento seção 3.
+_hid = hidrostatica(m=m_usv, rho=1025, L=L, s=0.601, d=0.220, KG=0.1328)
+GM_T     = _hid['GM_T']
+GM_L     = _hid['GM_L']
+A_wp     = _hid['A_wp']
 m_HUAUV  = 10.0
 g        = 9.81
 rho_water = 1025
@@ -193,17 +201,23 @@ def usv_dynamics(t, s, M_inv, M, D_coeffs, params):
 # ══════════════════════════════════════════════════════════════════
 # DETECÇÃO DE EVENTO E MEDIÇÃO DE DEGRAU (núcleo da v2)
 # ══════════════════════════════════════════════════════════════════
-def detect_event(t, sig, search=None, pre=8.0, post=5.0, gap=1.0, smooth=25):
+def detect_event(t, sig, search=None, pre=8.0, post=5.0, gap=1.0, smooth=25,
+                 min_amp=1.0, min_sep=25.0):
     """Detecta o instante de um DEGRAU SUSTENTADO no sinal (ex.: o jogo do
     casco quando o HUAUV pousa em offset lateral). Substitui a leitura manual
     de T_LAND_BOOT.
 
-    Estratégia (robusta a spikes): para cada candidato t, compara a MEDIANA de
-    uma janela ANTERIOR [t-pre, t-gap] com a POSTERIOR [t+gap, t+post]. O evento
-    é o t que maximiza |Δmediana|. A mediana ignora outliers e o 'gap' evita
-    medir em cima da própria transição. Como exige níveis sustentados de ambos
-    os lados, um pico transitório (alta derivada mas sem mudança de nível) NÃO
-    é selecionado — por isso o pouso vence o spike de 189 s neste log.
+    CORRIGIDO (docs/ACHADOS_AUDITORIA.md seção 6, docs/DECISOES.md): a versão
+    anterior retornava o degrau de MAIOR amplitude do log inteiro — um viés de
+    seleção que, em 00000180.BIN, coincide com o evento mais anômalo (ver
+    seção 10 do mesmo documento), descartando os quatro eventos mais
+    representativos. Esta versão delega a `eventos.detectar_degraus`
+    (`src/eventos.py`), que retorna TODOS os degraus sustentados >= `min_amp`
+    separados por >= `min_sep`, e devolve o PRIMEIRO evento no tempo (não o
+    maior) — o critério de seleção mudou de "amplitude máxima" para
+    "cronologicamente primeiro evento sustentado". Para consumir todos os
+    eventos de um log (não só o primeiro), chamar `detectar_degraus`
+    diretamente — é o que `results/gerar_tabela_validacao.py` faz.
 
     Parameters
     ----------
@@ -211,27 +225,19 @@ def detect_event(t, sig, search=None, pre=8.0, post=5.0, gap=1.0, smooth=25):
     search : (lo, hi) p/ restringir a busca; None = log inteiro.
     pre, post, gap : larguras das janelas e folga, em segundos.
     smooth : tamanho da média móvel de pré-suavização (amostras).
+    min_amp : amplitude mínima do degrau [mesma unidade de sig] (default 1.0).
+    min_sep : separação temporal mínima entre eventos distintos [s] (default 25.0).
 
     Returns
     -------
-    (t_event, delta_detectado)
+    (t_event, delta_detectado) — o primeiro evento cronologicamente.
     """
-    s = uniform_filter1d(sig, smooth)
-    lo = t[0] if search is None else max(t[0], search[0])
-    hi = t[-1] if search is None else min(t[-1], search[1])
-    cand = t[(t >= lo+pre) & (t <= hi-post)]
-    best_t, best_d = None, 0.0
-    for tc in cand[::5]:  # grid grosseiro (~0.1 s) por desempenho
-        mb = (t >= tc-pre) & (t < tc-gap)
-        ma = (t >  tc+gap) & (t <= tc+post)
-        if mb.sum() < 5 or ma.sum() < 5:
-            continue
-        d = np.median(s[ma]) - np.median(s[mb])
-        if abs(d) > abs(best_d):
-            best_d, best_t = d, tc
-    if best_t is None:
-        raise RuntimeError("detect_event: nenhum candidato válido (ajuste search/pre/post).")
-    return best_t, best_d
+    eventos = detectar_degraus(t, sig, min_amp=min_amp, min_sep=min_sep,
+                               pre=pre, post=post, gap=gap, smooth=smooth,
+                               search=search)
+    if not eventos:
+        raise RuntimeError("detect_event: nenhum candidato válido (ajuste search/pre/post/min_amp).")
+    return eventos[0]
 
 def measure_step(t, sig, te, baseline, fast, drift):
     """Mede o degrau de 'sig' no evento 'te' com REJEIÇÃO DE DERIVA.

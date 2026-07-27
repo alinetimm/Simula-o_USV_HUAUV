@@ -2,10 +2,14 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
 import os
+import sys
 import time
 
 SCRIPT_DIR  = os.path.dirname(os.path.abspath(__file__))
-RESULTS_DIR = os.path.join(os.path.dirname(SCRIPT_DIR), 'results')
+REPO_ROOT   = os.path.dirname(SCRIPT_DIR)
+RESULTS_DIR = os.path.join(REPO_ROOT, 'results')
+sys.path.insert(0, os.path.join(REPO_ROOT, 'src'))
+from hydro import hidrostatica
 
 # ═══════════════════════════════════════════════════════════════════
 # PARÂMETROS ATUALIZADOS — CAD (VS modelagem.SLDASM, SolidWorks)
@@ -19,11 +23,14 @@ RESULTS_DIR = os.path.join(os.path.dirname(SCRIPT_DIR), 'results')
 
 m_usv = 24.37837                                        # kg   (era 21.987)
 I_xx_cad, I_yy_cad, I_zz_cad = 3.95093, 2.24630, 5.86435  # kg·m² (era 3.450, 2.124, 5.317)
-L, B, H = 1.276, 1.000, 0.2993
-GM_T = 0.603
-GM_L = 2.65
-diam_casco = 0.20
-A_wp = 2 * L * diam_casco
+L, B, H = 1.27616, 1.000, 0.2993  # L: [DESENHO], docs/ACHADOS_AUDITORIA.md seção 2
+# GM_T, GM_L, A_wp: derivados da geometria do casco (docs/ACHADOS_AUDITORIA.md
+# seção 3), não mais constantes digitadas. GM_T era 0.603, GM_L era 2.65,
+# A_wp era 2*L*0.20 (aproximação). s, d, KG: mesmo documento seção 3.
+_hid = hidrostatica(m=m_usv, rho=1025, L=L, s=0.601, d=0.220, KG=0.1328)
+GM_T = _hid['GM_T']
+GM_L = _hid['GM_L']
+A_wp = _hid['A_wp']
 
 m_HUAUV = 10.0
 g = 9.81

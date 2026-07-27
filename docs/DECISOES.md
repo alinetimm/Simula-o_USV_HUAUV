@@ -190,3 +190,120 @@ Os 17 itens restantes de `_attic/` continuam em quarentena — 5 são duplicatas
 (`log_498_UnknownDate__*.csv`, já presentes em `csv_out/` migrado), os demais 12 não foram
 migrados por falta de julgamento sobre se são evidência ou material de apresentação (ver
 `_attic/README.md`).
+
+## 2026-07-27 — Auditoria de parâmetros geométricos e reenquadramento (`docs/ACHADOS_AUDITORIA.md`)
+
+### Verificação do documento-fonte antes de qualquer mudança
+
+Antes de escrever qualquer código, reproduzi de forma independente a cadeia de fórmulas
+hidrostáticas da seção 3 (calado, `b`, `A_wp`, `I_wp`, `BM_T`, `BM_L`, `GM_T`, `GM_L` a partir de
+`m`, `rho`, `L`, `s`, `d`, `KG`, `KB`) e as predições da seção 5 — todas batem exatamente com os
+números do documento. Também cruzei os fatos `[LOG]` contra `data/raw/*.BIN` diretamente: taxa de
+`ATT` (~50 Hz, confere), `AHRS_TRIM_X`=−0,1216 rad (confere, todos os 6 logs), constância de
+`THR`/`STER`/`RCOU` em `00000180.BIN` (1609 amostras, confere exatamente), e o detector
+multi-evento da seção 6 (implementado antes de tocar em qualquer script) reproduz a tabela da
+seção 7 evento a evento para 5 dos 6 logs (a exceção, `00000183.BIN`, encontra mais candidatos do
+que o documento lista — log mais longo e mais confuso, 6 ciclos de armar/desarmar; não investigado
+a fundo, não bloqueia os critérios de aceitação, que não dependem desse log).
+
+**Achado incidental, fora do escopo do documento-fonte:** os horários GPS→UTC em
+`docs/INVENTARIO_LOGS.md` (fase anterior) estavam sistematicamente 18s adiantados — a conversão
+não subtraía o offset de segundos bissextos GPS↔UTC. Corrigido nesta data; ver
+`docs/INVENTARIO_LOGS.md` para o detalhe. `docs/ACHADOS_AUDITORIA.md` já usava a conversão
+correta.
+
+### `src/hydro.py`, `src/predicao.py`, `src/eventos.py`
+
+Implementados com autoteste obrigatório contra os alvos da seção 11 (tolerância 0,5%) — os dois
+passam. `src/eventos.py` é um terceiro módulo, além dos dois pedidos explicitamente, para não
+duplicar o detector multi-evento em `Overlay_SimVsExp.py`, no gerador da tabela e em 5 das 8
+figuras (ver docstring do módulo).
+
+### `detect_event` corrigido (`scripts/Overlay_SimVsExp.py`)
+
+Substituído por um wrapper de `eventos.detectar_degraus`, retornando o **primeiro** evento
+sustentado cronologicamente (não mais o de maior amplitude). Impacto medido: para
+`00000180.BIN`, o primeiro evento cronologicamente e o de maior amplitude são o mesmo
+(t=66,8s) — **saída de `Overlay_SimVsExp.py` para este log é numericamente idêntica** à anterior
+(confirmado rodando e comparando byte-a-byte contra `baseline/`, único diff é a linha do caminho
+do CSV/PDF, já esperada de fase anterior). O ganho é algorítmico: o detector agora encontra todos
+os eventos em qualquer log, usado por `scripts/gerar_tabela_validacao.py`.
+
+### `GM_T`, `GM_L`, `A_wp` substituídos por `src/hydro.py` — só em 2 dos 8 scripts
+
+**Aplicado em `scripts/Overlay_SimVsExp.py` e `scripts/Validacao_2026.py`** (os dois com
+`m_usv=24,37838 kg`, a mesma massa para a qual `docs/ACHADOS_AUDITORIA.md` seção 3 deriva `KG` e
+valida a geometria). `L` também atualizado de 1,276 para 1,27616 m (`[DESENHO]`, mais preciso).
+
+Diferença medida em `Overlay_SimVsExp.py` (evento 00000180, t=66,8s): `GM_T` 1,177→1,966 m; degrau
+de roll simulado +4,83°→+3,01°; **erro de validação 1,62°→0,20°**. Diferença **esperada e
+desejada** — é o resultado central desta fase (ver README). `GM_L` 2,65→2,870 m; `A_wp`
+0,5104→0,51155 m² (mudança pequena). Nenhum outro número do relatório mudou.
+
+Em `Validacao_2026.py`: mesma substituição; `Z_qdot`/`Z_q` mudam de −3,1107/−1,9846 para
+−3,1111/−1,9851 (efeito da precisão maior de `L`, não do `GM_T`); os vetores de posição dos
+cenários mudam de `0.319` para `0.31904` (mesmo motivo). PDFs de saída mudam (esperado — `GM_T`
+mudou), não comparados byte-a-byte (não há baseline de imagem, só de `stdout`, que é idêntico
+exceto pelos números de posição citados).
+
+**NÃO aplicado nos outros 6 scripts** (`Analise_de_sensibilidade.py`,
+`Analise_Sensibilidade_2.0.py`, `Animation.py`, `Cenarios_Metodos_Tipos.py`,
+`Comparação_de_métodos.py`, `Simulação_completa.py` — todos com `m_usv=21,987 kg`, a massa/carga
+"dissertação"/"defesa" antes da caixa de hardware, ver `docs/DIVERGENCIA_PARAMETROS.md`).
+**Motivo: falta um `KG` validado para essa configuração.** `docs/ACHADOS_AUDITORIA.md` só fornece
+`KG=0,1328` para a configuração com `m=24,37838` ("caixa de hardware a ré e centralizada", seção
+3). `A_wp`/`I_wp`/calado/`b` NÃO dependem de `KG` e poderiam ser calculados para `m=21,987` (testado:
+`A_wp`≈0,500 m², ~2% diferente do valor digitado atual) — mas `GM_T`/`GM_L` dependem de `KG`, e
+usar o mesmo `KG=0,1328` da configuração nova seria inventar um dado para uma configuração física
+diferente. Tentei back-calcular um `KG` a partir do próprio `GM_T=0,603` da dissertação (que o
+documento-fonte já invalidou) — o resultado seria circular por construção (reproduziria o próprio
+0,603). **Isso é reportado, não resolvido**, conforme instrução desta fase de parar diante de
+input faltante em vez de fabricar um valor. Pendência: medir ou estimar `KG` para a configuração
+sem a caixa de hardware, se esses 6 scripts precisarem da mesma correção no futuro. Os 6 scripts
+foram testados (smoke test, rodam sem erro) e continuam com `GM_T`/`GM_L`/`A_wp` digitados como
+antes — nenhuma mudança numérica neles.
+
+**Critério de aceitação "nenhum script contém GM_T, GM_L, A_wp ou I_wp como constante digitada"
+não está totalmente satisfeito** — está satisfeito nos 2 scripts com `KG` válido, não nos outros 6,
+pelo motivo acima.
+
+### `scripts/gerar_tabela_validacao.py` → `results/tabela_validacao.csv`
+
+25 eventos detectados nos 6 logs. Os 4 eventos de roll e 3 de pitch citados literalmente na
+seção 5 do documento-fonte são reproduzidos dentro de 1 ponto percentual dos valores publicados
+(0%, 2%, −2%, 9% para roll; 1%, −6%, −15% para pitch) — ver `results/RESULTADOS.md`, seção
+"Eventos centrais de validação". **O agregado dos 25 eventos automáticos é muito mais ruidoso**
+(mediana de erro de roll −8,6%, mas faixa até +1950% por causa do evento de +43,47° em
+`00000183.BIN`; erro de pitch com mediana +34,6%) — a heurística de classificação
+(CONFIRMA/ANOMALO/NAO_CLASSIFICADO) não separa perfeitamente os casos limpos dos ruidosos, e a
+suposição de offset nominal fixo (L/4, B/4) para todo evento é conhecidamente inválida para os
+eventos anômalos (seção 10 do documento-fonte). Isto está declarado explicitamente em
+`results/RESULTADOS.md` para não ser lido como "erro de 0-9%" generalizado a todos os eventos.
+
+O estimador de período por evento (`periodo_medido` em `scripts/gerar_tabela_validacao.py`) é
+best-effort e ruidoso por natureza (seção 8 do documento-fonte: sem decaimento livre limpo) —
+retorna `NaN` para a maioria dos eventos, inclusive o principal (00000180, t=66,8s). O número de
+período validado (0,604s previsto vs. 0,580s medido, erro 4%) é a referência citada na seção 5.1
+do documento-fonte, não reproduzida por este estimador automático.
+
+### 8 figuras (`scripts/fig_6_1*.py` a `fig_6_8*.py`) e `results/RESULTADOS.md`
+
+Todas rodam e geram PDF. `results/RESULTADOS.md` é gerado por `scripts/gerar_resultados_md.py` —
+nenhum número é digitado nele; vem de `results/tabela_validacao.csv` ou de chamadas diretas a
+`src/hydro.py`/`src/predicao.py`.
+
+### Erro cometido e corrigido nesta mesma sessão: exclusão acidental de 13 arquivos novos
+
+Depois de rodar os 6 scripts não tocados como smoke-test (fora do repositório em termos de
+resultado — só para conferir que continuam rodando), limpei os PDFs perdidos que esses scripts
+escreveram na raiz do repositório com um comando que listava arquivos `??` (não rastreados) do
+`git status` e apagava todos. **O comando também apagou os 13 arquivos novos desta fase**
+(`src/hydro.py`, `src/predicao.py`, `src/eventos.py`, `scripts/gerar_tabela_validacao.py`,
+`scripts/gerar_resultados_md.py`, as 8 figuras), que também estavam `??` por ainda não terem sido
+adicionados ao git. Percebido ao conferir `git status` logo em seguida (o diretório `src/` não
+devia estar quase vazio). Recuperados a partir do conteúdo já escrito nesta mesma sessão (nunca
+commitado, então não recuperável por `git`) e reexecutados — `results/tabela_validacao.csv` e
+`results/RESULTADOS.md` regenerados são **byte-a-byte idênticos** aos gerados antes do incidente,
+confirmando que a reconstrução foi fiel. Lição: nunca apagar em lote a partir de uma lista de
+arquivos não rastreados sem antes inspecionar a lista item a item — `??` mistura lixo genuíno com
+trabalho novo ainda não commitado.
