@@ -303,3 +303,68 @@ Todo trabalho posterior a esta seção só está concluído quando, além da se�
 - `measure_step` e `detectar_degraus` produzem o mesmo degrau, em sinal e
   magnitude dentro de 10%, para o mesmo evento. Se não produzirem, a causa
   deve ser identificada antes de qualquer número ser reportado.
+
+  ## 13. Correção — degrau versus rampa, e escopo real da validação
+
+### 13.1 O detector não distingue degrau de rampa
+
+`src/eventos.py:detectar_degraus` compara a mediana de uma janela anterior com a
+de uma posterior. Numa rampa de inclinacao k, isso devolve k vezes a distancia
+entre os centroides das janelas, mesmo sem existir transicao alguma. O detector
+reporta "degrau" em cima de qualquer deriva sustentada.
+
+`docs/RASTREABILIDADE.md` secao 7 registrou que o pitch em torno do evento de
+00000180.BIN t=66,8s e uma deriva em V (+7,15 -> +2,8 -> +5 graus), nao um
+degrau. Isso coloca sob suspeita os tres eventos de pitch da secao 5.3.
+
+DISCRIMINANTE: num degrau, delta e invariante a largura das janelas. Numa rampa,
+delta cresce linearmente com ela. Rodar o detector com (pre, post) = (4, 2.5),
+(8, 5) e (16, 10) separa os dois casos sem ambiguidade. Teste complementar:
+ajustar uma reta na janela anterior e na posterior separadamente; num degrau
+ambas as inclinacoes sao proximas de zero.
+
+Aplicar aos DOIS canais e a TODOS os eventos, nao so ao pitch.
+
+### 13.2 Escopo real do que esta validado
+
+results/tabela_validacao.csv nao mudou quando a fisica do termo restaurador foi
+corrigida, porque ela depende apenas de src/hydro.py, src/predicao.py e
+src/eventos.py. Ou seja, a tabela NAO testa o modelo 6-GDL: testa a derivacao
+hidrostatica e a formula de equilibrio estatico.
+
+VALIDADO: hidrostatica derivada da geometria; resposta estatica de equilibrio em
+roll; periodo natural de roll.
+NAO VALIDADO: amortecimento, Coriolis, acoplamento entre graus de liberdade,
+efeito de solo, heave, surge, sway, yaw. O periodo e o unico observavel dinamico
+testado, e nao depende do amortecimento nem dos termos cruzados.
+
+Isto pertence a secao 1 do README, nao a de limitacoes.
+
+### 13.3 Fator composto da errata da dissertacao
+
+Rigidez restauradora GM_T x massa, condicao pousada, configuracao original
+(m_usv = 21,987 kg, m_HUAUV = 10,0 kg):
+
+  dissertacao, como codificado : 0,603 x 21,987 = 13,26
+  correto (GM_T geometrico 2,145 para essa massa) : 2,145 x 31,987 = 68,60
+  fator : 5,2
+
+As inclinacoes previstas na analise de sensibilidade sao cerca de cinco vezes
+maiores que o correto. Confirmar contra os valores publicados na Figura 42 antes
+de redigir a errata.
+
+### 13.4 Bloqueios que foram conflados
+
+A ausencia de KG validado para a configuracao de 21,987 kg impede substituir
+GM_T nos 6 scripts restantes. NAO impede corrigir o bug de massa: a massa no
+termo restaurador e independente de GM_T. Os dois sao ortogonais e o bug de massa
+e corrigivel nos 8 scripts imediatamente.
+
+### 13.5 Criterios de aceitacao adicionais
+
+- Todo evento reportado na tabela de validacao passou pelo teste de largura de
+  janela da secao 13.1, e a coluna de classificacao distingue DEGRAU de RAMPA.
+- Nenhum evento classificado RAMPA e usado como evidencia de validacao.
+- Os 8 scripts usam m_usv + m_pousado(t) no termo restaurador.
+- A secao 1 do README declara explicitamente quais graus de liberdade e quais
+  termos do modelo estao validados e quais nao estao.
