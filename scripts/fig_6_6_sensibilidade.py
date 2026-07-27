@@ -15,8 +15,14 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "src"))
 from predicao import degrau_roll
 
 M_USV, M_HUAUV = 24.37838, 10.0
-Y_PAD = 1.27616 / 4
+B = 1.000
+Y_PAD = B / 4  # braço transversal do roll = B/4 (era L/4 — bug, docs/ACHADOS_AUDITORIA.md §12.2)
 EXP_ROLL = 3.21  # baseline/overlay_simvsexp_stdout.txt
+# Nota: a massa já é tratada corretamente aqui — degrau_roll() (src/predicao.py)
+# soma m_usv+m_HUAUV internamente; não havia um segundo bug de massa neste
+# script especificamente, ao contrário do que uma leitura literal de
+# docs/ACHADOS_AUDITORIA.md §12.2 poderia sugerir (conferido antes de "corrigir"
+# algo que já estava certo).
 
 
 def main():

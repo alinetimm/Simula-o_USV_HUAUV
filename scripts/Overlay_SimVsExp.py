@@ -148,11 +148,24 @@ def get_coriolis_matrix(nu, M, params):
     C[:3, 3:] = -_skew(top); C[3:, :3] = -_skew(top); C[3:, 3:] = -_skew(bot)
     return C
 
-def get_restoring_forces(eta, params):
+def massa_pousada(t):
+    """Massa do HUAUV que o casco sustenta (contribui ao deslocamento e à
+    rigidez restauradora) no instante t: m_HUAUV enquanto ele está sobre o
+    convés (do fim do pouso ao fim da decolagem), 0 antes do contato.
+    Mesma máquina de fases de get_huauv_forces — corrige
+    docs/ACHADOS_AUDITORIA.md seção 12.1 (a rigidez restauradora usava
+    m_usv sozinho, subestimando-a em 41% enquanto o HUAUV está pousado)."""
+    land_end = LAND_START + LAND_DUR
+    spike_end = TAKEOFF_START + SPIKE_DUR
+    liftoff_end = spike_end + LIFTOFF_DUR
+    return m_HUAUV if land_end <= t < liftoff_end else 0.0
+
+def get_restoring_forces(eta, params, t):
     gv = np.zeros(6)
+    m_total = params['m_usv'] + massa_pousada(t)
     gv[2] = params['rho_water']*params['g']*params['A_wp']*eta[2]
-    gv[3] = params['GM_T']*params['m_usv']*params['g']*np.sin(eta[3])
-    gv[4] = params['GM_L']*params['m_usv']*params['g']*np.sin(eta[4])
+    gv[3] = params['GM_T']*m_total*params['g']*np.sin(eta[3])
+    gv[4] = params['GM_L']*m_total*params['g']*np.sin(eta[4])
     return gv
 
 def get_huauv_forces(t, s_usv, params):
@@ -183,7 +196,7 @@ def usv_dynamics(t, s, M_inv, M, D_coeffs, params):
     D[0,0]=Xuu*abs(nu[0]); D[1,1]=Yvv*abs(nu[1]); D[2,2]=Zw+Zww*abs(nu[2])
     D[3,3]=Kp+Kpp*abs(nu[3]); D[4,4]=Mq+Mqq*abs(nu[4]); D[5,5]=Nrr*abs(nu[5])
     D[2,4]=Zq; D[4,2]=Zq
-    geta = get_restoring_forces(eta, params)
+    geta = get_restoring_forces(eta, params, t)
     Fz = get_huauv_forces(t, s, params)
     tau = np.zeros(6)
     tau[2]=Fz; tau[3]=params['r_pad'][1]*Fz; tau[4]=-params['r_pad'][0]*Fz
@@ -260,8 +273,10 @@ def measure_step(t, sig, te, baseline, fast, drift):
 
 def implied_GM_T(dphi_deg):
     """GM_T que o MODELO precisaria para reproduzir um degrau de roll dphi_deg,
-    na convenção do modelo (deslocamento = m_usv): GM_T·m_usv·sin(φ)=y·m_HUAUV."""
-    return (m_HUAUV*R_PAD[1]) / (m_usv*np.sin(np.radians(dphi_deg)))
+    com o HUAUV pousado: GM_T·(m_usv+m_HUAUV)·sin(φ)=y·m_HUAUV (mesma convenção
+    de src/predicao.py — corrigido de m_usv sozinho, docs/ACHADOS_AUDITORIA.md
+    seção 12.1)."""
+    return (m_HUAUV*R_PAD[1]) / ((m_usv+m_HUAUV)*np.sin(np.radians(dphi_deg)))
 
 # ══════════════════════════════════════════════════════════════════
 # LOG EXPERIMENTAL
@@ -431,8 +446,11 @@ if __name__ == '__main__':
     mfw = (t_sim >= fw[0]) & (t_sim < fw[1])
     sim_roll_fast  = np.rad2deg(eta_sim[3])[mfw].mean()
     sim_pitch_fast = np.rad2deg(eta_sim[4])[mfw].mean()
-    eq_roll  = np.degrees(np.arcsin(R_PAD[1]*m_HUAUV/(GM_T*m_usv)))
-    eq_pitch = np.degrees(np.arcsin(-R_PAD[0]*m_HUAUV/(GM_L*m_usv)))
+    # Equilíbrio com o HUAUV pousado: usa a massa total (m_usv+m_HUAUV), não m_usv
+    # sozinho — mesma correção de get_restoring_forces/implied_GM_T, ver
+    # docs/ACHADOS_AUDITORIA.md seção 12.1. Deve bater com src/predicao.py.
+    eq_roll  = np.degrees(np.arcsin(R_PAD[1]*m_HUAUV/(GM_T*(m_usv+m_HUAUV))))
+    eq_pitch = np.degrees(np.arcsin(-R_PAD[0]*m_HUAUV/(GM_L*(m_usv+m_HUAUV))))
     print(f"  Equilíbrio analítico (pousado): Roll={eq_roll:+.2f}°, Pitch={eq_pitch:+.2f}°")
 
     if os.path.isfile(LOG_PATH):

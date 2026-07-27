@@ -307,3 +307,99 @@ commitado, então não recuperável por `git`) e reexecutados — `results/tabel
 confirmando que a reconstrução foi fiel. Lição: nunca apagar em lote a partir de uma lista de
 arquivos não rastreados sem antes inspecionar a lista item a item — `??` mistura lixo genuíno com
 trabalho novo ainda não commitado.
+
+## 2026-07-27 — Correção de FÍSICA: termo restaurador usava massa errada (docs/ACHADOS_AUDITORIA.md §12)
+
+**Esta é uma mudança de física, não de caminho ou de refatoração.** A fase anterior (mesma data)
+tornou `GM_T`/`GM_L`/`A_wp` geometricamente derivados, mas manteve um bug pré-existente: o termo
+restaurador (`get_restoring_forces`) e as fórmulas fechadas correlatas (`implied_GM_T`, o
+equilíbrio analítico impresso) calculavam a rigidez restauradora com `m_usv` sozinho, mesmo com o
+HUAUV pousado. Fisicamente, o volume deslocado quando o HUAUV está no convés suporta
+`m_usv+m_HUAUV` (34,378 kg), não `m_usv` (24,378 kg) — a rigidez estava subestimada em 41%
+enquanto pousado. **Todas as saídas numéricas da simulação 6-GDL mudam porque a física do modelo
+mudou** — não é uma mudança de contabilidade, é uma correção da equação de movimento em si; o
+ângulo de equilíbrio, a amplitude de qualquer transiente simulado durante o pouso, e qualquer
+`GM_T` inferido a partir de um ângulo simulado ou medido dependem diretamente dessa massa.
+
+### Item 1 — confirmação antes de corrigir (§12.1)
+
+Rodei `scripts/Overlay_SimVsExp.py` sem alterar nada e conferi: `Equilíbrio analítico (pousado):
+Roll=+2.99°, Pitch=-2.61°`. `src/predicao.py` prevê roll=2,1203°, pitch=1,8526°. Razão de massa
+`(m_usv+m_HUAUV)/m_usv = 34,37837/24,37837 = 1,41020`. `2,1203×1,41020=2,9900°` (bate com +2,99°
+impresso); `1,8526×1,41020=2,6125°` (bate com -2,61°, sinal à parte). Confirmado exatamente —
+prosseguido para a correção.
+
+### Item 2 — correção do termo restaurador
+
+`scripts/Overlay_SimVsExp.py` e `scripts/Validacao_2026.py`: nova função `massa_pousada(t)`,
+reaproveitando a mesma máquina de fases de `get_huauv_forces` (`LAND_START+LAND_DUR` até
+`spike_end+LIFTOFF_DUR`), retornando `m_HUAUV` enquanto o HUAUV está sobre o convés e `0` antes do
+contato. `get_restoring_forces` passou a receber `t` e usar `m_total = m_usv + massa_pousada(t)`.
+`implied_GM_T` e o `eq_roll`/`eq_pitch` impressos (`Overlay_SimVsExp.py`) corrigidos pela mesma
+razão — usavam `m_usv` sozinho nas próprias fórmulas fechadas, independentes da ODE.
+
+**Confirmação pós-correção:** `Equilíbrio analítico (pousado): Roll=+2.12°, Pitch=-1.85°` — agora
+bate exatamente com `src/predicao.py` (critério de aceitação §12.4, primeiro item). `src/predicao.py`
+não foi tocado (fora do escopo, e já estava correto).
+
+**Por que só a rigidez restauradora (`gv[3]`/`gv[4]`), não a matriz de massa `M`/`M_inv` inteira:**
+o escopo desta fase (`docs/ACHADOS_AUDITORIA.md` §12.1) só pede a correção do termo restaurador —
+a matriz de massa/inércia usada em `M_inv @ (...)` continua baseada só no USV, sem acoplamento
+inercial com o HUAUV pousado. Isso é uma simplificação deliberada, consistente com
+`src/predicao.py` (que também não modela acoplamento inercial, só a estática). Não expandido nesta
+fase.
+
+### Item 3 — fig_6_5, fig_6_6, implied_GM_T
+
+`fig_6_5_convergencia_gmt.py`: `R_PAD_Y` corrigido de `L/4` para `B/4` (braço transversal do roll);
+`implied_GM_T` local corrigido para `(M_USV+M_HUAUV)` no denominador. `fig_6_6_sensibilidade.py`:
+`Y_PAD` corrigido de `L/4` para `B/4`. **A massa em `fig_6_6` já estava correta** — o script chama
+`src/predicao.degrau_roll()`, que já soma `m_usv+m_HUAUV` internamente; não havia um segundo bug
+de massa ali, ao contrário do que uma leitura literal de `docs/ACHADOS_AUDITORIA.md` §12.2
+sugeriria — conferido antes de "corrigir" algo que já estava certo.
+
+### Item 4 — varredura completa (`docs/CONVENCOES.md`)
+
+Tabela completa em `docs/CONVENCOES.md`. Achados centrais: (a) o bug de braço de alavanca (`L/4`
+no lugar de `B/4`) é exclusivo dos dois scripts de figura desta fase — nenhum dos 8 scripts de
+simulação erra o índice `r_pad[1]`(roll)/`r_pad[0]`(pitch); (b) o bug de massa no termo
+restaurador é sistêmico — estava presente nos 8 scripts de simulação antes desta fase, e continua
+presente nos 6 fora do escopo (`Analise_de_sensibilidade.py`, `Analise_Sensibilidade_2.0.py`,
+`Animation.py`, `Cenarios_Metodos_Tipos.py`, `Comparação_de_métodos.py`, `Simulação_completa.py`) —
+registrado, não corrigido, conforme instrução explícita desta fase.
+
+### Item 5 — reconciliação `measure_step` vs. `detectar_degraus` (§12.3)
+
+Detalhe completo em `docs/RASTREABILIDADE.md` seção 7. Resumo: a divergência (+0,52° vs. −1,78°
+para "o mesmo evento") não é um bug de código — as duas funções medem em **instantes-âncora
+diferentes** (66,8s, do roll, vs. 61,2s, que `detectar_degraus` acha buscando só no canal de
+pitch), e o pitch bruto nessa faixa não tem um degrau real: é uma deriva em V (desce de +7,15° em
+t=53s até ~+2,8° em t≈66s, sobe de novo até +5° em t=80s), não um evento discreto. `detectar_degraus`
+confunde a perna descendente dessa deriva com um "degrau sustentado". Não corrigido — fora do
+escopo desta fase (só o termo restaurador e os braços de alavanca de `fig_6_5`/`fig_6_6` podiam
+ser alterados). Implicação registrada: os valores de pitch pareados em
+`results/tabela_validacao.csv` podem ter o mesmo problema em outros eventos — não verificado
+individualmente.
+
+### Item 6 — números que mudaram, `baseline/` (antigo) vs. `baseline_v2/` (novo)
+
+`results/tabela_validacao.csv` e `results/RESULTADOS.md` (a predição estática central) **não
+mudam** — dependem só de `src/hydro.py`/`src/predicao.py`/`src/eventos.py`, intocados nesta fase.
+Só a simulação 6-GDL de `Overlay_SimVsExp.py`/`Validacao_2026.py` muda:
+
+| Métrica (evento 00000180, t=66,8s) | `baseline/` (antigo) | `baseline_v2/` (novo) | Razão |
+|---|---|---|---|
+| Equilíbrio analítico Roll | +5,00° | +2,12° | Soma de dois efeitos: `GM_T` geométrico (fase anterior, nunca refletido em `baseline/`) + esta correção. Só esta correção, isolada (com `GM_T` geométrico já presente): +2,99°→+2,12°. |
+| Equilíbrio analítico Pitch | −2,83° | −1,85° | idem (isolado: −2,61°→−1,85°) |
+| Degrau de roll simulado (`FAST_WIN`) | +4,83° | +2,18° | Rigidez maior (GM_T geométrico + massa total) reduz a amplitude da resposta ao mesmo impulso de pouso |
+| Erro de roll (vs. exp +3,21°) | 1,62° | 1,03° | Segue da mudança acima. **Não é "o modelo melhorou" em geral** — 00000180 t=66,8s é um dos dois eventos anômalos (§10); não comparável ao erro 0-9% dos 4 eventos centrais da predição estática |
+| `GM_T` implícito p/ casar o exp | 1,83 m | 1,30 m | `implied_GM_T` agora divide por `(m_usv+m_HUAUV)`, não `m_usv` sozinho |
+| Degrau de pitch simulado | −3,05° | −2,02° | Mesma causa do roll |
+| `nfev` (avaliações do solver) | 8249 | 8582 | Efeito colateral esperado — rigidez agora descontínua no instante do contato, integrador adaptativo pede mais avaliações perto da transição. Não é um resultado, é desempenho numérico. |
+| `Validacao_2026.py` stdout | — | — | Sem mudança visível em texto (não imprime equilíbrio/degrau); os 20 PDFs gerados mudam (trajetórias angulares durante o pouso), não comparados byte-a-byte (sem baseline de imagem) |
+| `fig_6_5`/`fig_6_6` | braço `L/4`, `GM_T` implícito com `m_usv` sozinho | braço `B/4`, massa total | Corrigido — ver item 3 |
+
+`baseline_v2/` criado com a mesma estrutura de `baseline/` (`environment.txt`,
+`overlay_simvsexp_stdout.txt`, `validacao_2026_stdout.txt`, `metrics_summary.csv`, mais
+`tabela_validacao.csv` e `RESULTADOS.md`, que não existiam quando `baseline/` foi congelado).
+`baseline/` **não foi apagado nem sobrescrito**.

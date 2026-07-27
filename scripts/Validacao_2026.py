@@ -157,12 +157,24 @@ def get_coriolis_matrix(nu, MA, params):
     ])
     return CRB + CA
 
-def get_restoring_forces(eta, params):
+def massa_pousada(t):
+    """Massa do HUAUV que o casco sustenta no instante t: m_HUAUV enquanto ele
+    está sobre o convés (do fim do pouso ao fim da decolagem), 0 antes do
+    contato. Mesma máquina de fases de get_huauv_forces — corrige
+    docs/ACHADOS_AUDITORIA.md seção 12.1 (rigidez restauradora usava m_usv
+    sozinho, subestimada em 41% enquanto o HUAUV está pousado)."""
+    land_end = LAND_START + LAND_DURATION
+    spike_end = TAKEOFF_START + SPIKE_DURATION
+    liftoff_end = spike_end + LIFTOFF_DURATION
+    return m_HUAUV if land_end <= t < liftoff_end else 0.0
+
+def get_restoring_forces(eta, params, t):
     phi, theta, z = eta[3], eta[4], eta[2]
     g_vec = np.zeros(6)
+    m_total = params['m_usv'] + massa_pousada(t)
     g_vec[2] = params['rho_water'] * params['g'] * params['A_wp'] * z
-    g_vec[3] = params['GM_T'] * params['m_usv'] * params['g'] * np.sin(phi)
-    g_vec[4] = params['GM_L'] * params['m_usv'] * params['g'] * np.sin(theta)
+    g_vec[3] = params['GM_T'] * m_total * params['g'] * np.sin(phi)
+    g_vec[4] = params['GM_L'] * m_total * params['g'] * np.sin(theta)
     return g_vec
 
 def get_huauv_forces(t, s_usv, params):
@@ -228,7 +240,7 @@ def usv_dynamics(t, s, M_inv, MA, D_coeffs, params):
     D[5,5] = N_rr * abs(nu[5])
     D[2,4] = Z_q; D[4,2] = Z_q
     
-    g_eta = get_restoring_forces(eta, params)
+    g_eta = get_restoring_forces(eta, params, t)
     F_HUAUV_z = get_huauv_forces(t, s, params)
     
     tau_HUAUV = np.zeros(6)

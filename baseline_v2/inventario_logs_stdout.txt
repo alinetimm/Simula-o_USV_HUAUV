@@ -1,0 +1,413 @@
+
+======================================================================
+00000178.BIN
+======================================================================
+  Duracao (boot): 261.0s -> 338.3s  (77.2s = 1.3 min)
+  Tipos de mensagem (57):
+    AHR2     n=3863
+    ARM      n=1
+    ATT      n=3863
+    BARO     n=1546
+    BAT      n=773
+    DCM      n=773
+    DSF      n=76
+    EAHR     n=773
+    ERR      n=2
+    EV       n=1
+    FILE     n=397
+    FMT      n=163
+    FMTU     n=163
+    GPA      n=386
+    GPS      n=386
+    HEAT     n=77
+    IMU      n=11589
+    IOMC     n=73
+    MAG      n=2319
+    MAV      n=228
+    MAVC     n=1
+    MODE     n=1
+    MSG      n=13
+    MULT     n=15
+    NTUN     n=773
+    ORGN     n=8
+    PARM     n=917
+    PIDA     n=3863
+    PIDS     n=3863
+    PM       n=8
+    POS      n=3863
+    POWR     n=773
+    RAD      n=77
+    RCI2     n=774
+    RCIN     n=774
+    RCO2     n=774
+    RCOU     n=774
+    RSSI     n=774
+    SRTL     n=19
+    STAK     n=732
+    STER     n=773
+    THR      n=773
+    UBX1     n=15
+    UBX2     n=15
+    UNIT     n=36
+    VER      n=1
+    VIBE     n=2319
+    XKF1     n=7726
+    XKF2     n=7726
+    XKF3     n=7726
+    XKF4     n=7726
+    XKF5     n=3863
+    XKFS     n=7726
+    XKQ      n=7726
+    XKT      n=30
+    XKV1     n=154
+    XKV2     n=154
+  Primeiro fix GPS 3D: boot=261.2s  GWk=2418 GMS=309231400  -> UTC=2026-05-13T13:53:51.400000+00:00  Lat=-0.0000032 Lng=-0.0000052 Status=3
+  detect_event(roll) global: t=333.0s  delta=-3.17 deg
+    compativel com DEGRAU DE POUSO (subida sustentada)? NAO
+    compativel com DEGRAU INVERSO (decolagem)?          SIM
+  2o evento (fora de +-15.0s do 1o): t=312.9s delta=-2.60 deg 
+
+======================================================================
+00000179.BIN
+======================================================================
+  Duracao (boot): 56.2s -> 106.1s  (49.8s = 0.8 min)
+  Tipos de mensagem (57):
+    AHR2     n=2492
+    ARM      n=1
+    ATT      n=2493
+    BARO     n=996
+    BAT      n=499
+    DCM      n=499
+    DSF      n=49
+    EAHR     n=499
+    ERR      n=2
+    EV       n=1
+    FILE     n=397
+    FMT      n=163
+    FMTU     n=163
+    GPA      n=250
+    GPS      n=250
+    HEAT     n=50
+    IMU      n=7476
+    IOMC     n=45
+    MAG      n=1494
+    MAV      n=150
+    MAVC     n=1
+    MODE     n=1
+    MSG      n=13
+    MULT     n=15
+    NTUN     n=499
+    ORGN     n=6
+    PARM     n=917
+    PIDA     n=2492
+    PIDS     n=2492
+    PM       n=5
+    POS      n=2492
+    POWR     n=499
+    RAD      n=50
+    RCI2     n=499
+    RCIN     n=499
+    RCO2     n=499
+    RCOU     n=499
+    RSSI     n=499
+    SRTL     n=8
+    STAK     n=463
+    STER     n=499
+    THR      n=498
+    UBX1     n=10
+    UBX2     n=10
+    UNIT     n=36
+    VER      n=1
+    VIBE     n=1497
+    XKF1     n=4986
+    XKF2     n=4986
+    XKF3     n=4985
+    XKF4     n=4986
+    XKF5     n=2493
+    XKFS     n=4985
+    XKQ      n=4985
+    XKT      n=20
+    XKV1     n=99
+    XKV2     n=99
+  Primeiro fix GPS 3D: boot=56.3s  GWk=2418 GMS=309365000  -> UTC=2026-05-13T13:56:05+00:00  Lat=-0.0000032 Lng=-0.0000052 Status=3
+  detect_event(roll) global: t=94.1s  delta=-1.71 deg
+    compativel com DEGRAU DE POUSO (subida sustentada)? NAO
+    compativel com DEGRAU INVERSO (decolagem)?          SIM
+  2o evento (fora de +-15.0s do 1o): t=64.3s delta=+1.42 deg [OPOSTO ao 1o -> compat. c/ decolagem]
+
+======================================================================
+00000180.BIN
+======================================================================
+  Duracao (boot): 53.1s -> 214.1s  (160.9s = 2.7 min)
+  Tipos de mensagem (57):
+    AHR2     n=8047
+    ARM      n=1
+    ATT      n=8048
+    BARO     n=3218
+    BAT      n=1610
+    DCM      n=1610
+    DSF      n=158
+    EAHR     n=1610
+    ERR      n=2
+    EV       n=1
+    FILE     n=397
+    FMT      n=163
+    FMTU     n=163
+    GPA      n=805
+    GPS      n=805
+    HEAT     n=161
+    IMU      n=24141
+    IOMC     n=153
+    MAG      n=4827
+    MAV      n=474
+    MAVC     n=1
+    MODE     n=1
+    MSG      n=14
+    MULT     n=15
+    NTUN     n=1609
+    ORGN     n=7
+    PARM     n=920
+    PIDA     n=8047
+    PIDS     n=8047
+    PM       n=16
+    POS      n=8047
+    POWR     n=1609
+    RAD      n=161
+    RCI2     n=1609
+    RCIN     n=1609
+    RCO2     n=1609
+    RCOU     n=1609
+    RSSI     n=1609
+    SRTL     n=27
+    STAK     n=1560
+    STER     n=1609
+    THR      n=1609
+    UBX1     n=32
+    UBX2     n=32
+    UNIT     n=36
+    VER      n=1
+    VIBE     n=4827
+    XKF1     n=16096
+    XKF2     n=16096
+    XKF3     n=16095
+    XKF4     n=16096
+    XKF5     n=8048
+    XKFS     n=16095
+    XKQ      n=16095
+    XKT      n=64
+    XKV1     n=322
+    XKV2     n=322
+  Primeiro fix GPS 3D: boot=53.2s  GWk=2418 GMS=309468200  -> UTC=2026-05-13T13:57:48.200000+00:00  Lat=-0.0000032 Lng=-0.0000052 Status=3
+  detect_event(roll) global: t=66.8s  delta=+3.23 deg
+    nivel logo apos vs bem depois: -2.45 vs -1.70 deg (sustentado se proximos)
+    compativel com DEGRAU DE POUSO (subida sustentada)? SIM
+    compativel com DEGRAU INVERSO (decolagem)?          NAO
+  2o evento (fora de +-15.0s do 1o): t=130.0s delta=+2.31 deg 
+
+======================================================================
+00000181.BIN
+======================================================================
+  Duracao (boot): 187.3s -> 233.4s  (46.2s = 0.8 min)
+  Tipos de mensagem (58):
+    AHR2     n=2309
+    ARM      n=1
+    ATT      n=2310
+    BARO     n=924
+    BAT      n=463
+    DCM      n=462
+    DSF      n=46
+    EAHR     n=462
+    EV       n=1
+    FILE     n=397
+    FMT      n=163
+    FMTU     n=163
+    GPA      n=231
+    GPS      n=231
+    HEAT     n=46
+    IMU      n=6927
+    IOMC     n=41
+    MAG      n=1386
+    MAV      n=135
+    MAVC     n=1
+    MODE     n=1
+    MSG      n=12
+    MULT     n=15
+    NTUN     n=463
+    ORGN     n=8
+    PARM     n=916
+    PIDA     n=2309
+    PIDS     n=2309
+    PM       n=4
+    POS      n=2309
+    POWR     n=463
+    RAD      n=46
+    RCI2     n=463
+    RCIN     n=463
+    RCO2     n=463
+    RCOU     n=463
+    RSSI     n=463
+    SRTL     n=3
+    STAK     n=421
+    STER     n=463
+    THR      n=462
+    UBX1     n=9
+    UBX2     n=9
+    UNIT     n=36
+    VER      n=1
+    VIBE     n=1389
+    XKF1     n=4619
+    XKF2     n=4619
+    XKF3     n=4619
+    XKF4     n=4619
+    XKF5     n=2310
+    XKFS     n=4618
+    XKQ      n=4618
+    XKT      n=18
+    XKV1     n=92
+    XKV2     n=92
+    XKY0     n=3220
+    XKY1     n=3220
+  Primeiro fix GPS 3D: boot=187.3s  GWk=2418 GMS=309816600  -> UTC=2026-05-13T14:03:36.600000+00:00  Lat=-0.0000032 Lng=-0.0000052 Status=3
+  detect_event(roll) global: t=207.4s  delta=+2.16 deg
+    nivel logo apos vs bem depois: +2.28 vs +2.41 deg (sustentado se proximos)
+    compativel com DEGRAU DE POUSO (subida sustentada)? SIM
+    compativel com DEGRAU INVERSO (decolagem)?          NAO
+  2o evento (fora de +-15.0s do 1o): t=223.5s delta=+1.05 deg 
+
+======================================================================
+00000182.BIN
+======================================================================
+  Duracao (boot): 41.4s -> 94.0s  (52.6s = 0.9 min)
+  Tipos de mensagem (56):
+    AHR2     n=2604
+    ARM      n=1
+    ATT      n=2605
+    BARO     n=1042
+    BAT      n=521
+    DCM      n=521
+    DSF      n=51
+    EAHR     n=520
+    EV       n=2
+    FILE     n=397
+    FMT      n=163
+    FMTU     n=163
+    GPA      n=260
+    GPS      n=260
+    HEAT     n=52
+    IMU      n=7812
+    IOMC     n=48
+    MAG      n=1563
+    MAV      n=156
+    MAVC     n=9
+    MODE     n=1
+    MSG      n=13
+    MULT     n=15
+    NTUN     n=521
+    ORGN     n=1
+    PARM     n=916
+    PIDA     n=2604
+    PIDS     n=2604
+    PM       n=5
+    POS      n=2597
+    POWR     n=521
+    RAD      n=52
+    RCI2     n=521
+    RCIN     n=521
+    RCO2     n=521
+    RCOU     n=521
+    RSSI     n=521
+    SRTL     n=1
+    STAK     n=484
+    STER     n=521
+    THR      n=521
+    UBX1     n=10
+    UBX2     n=10
+    UNIT     n=36
+    VER      n=1
+    VIBE     n=1563
+    XKF1     n=5210
+    XKF2     n=5210
+    XKF3     n=5209
+    XKF4     n=5210
+    XKF5     n=2605
+    XKFS     n=5209
+    XKQ      n=5209
+    XKT      n=20
+    XKV1     n=104
+    XKV2     n=104
+  Primeiro fix GPS 3D: boot=42.1s  GWk=2418 GMS=309905000  -> UTC=2026-05-13T14:05:05+00:00  Lat=-0.0000032 Lng=-0.0000052 Status=3
+  detect_event(roll) global: t=52.7s  delta=+0.96 deg
+    nivel logo apos vs bem depois: +5.13 vs +5.12 deg (sustentado se proximos)
+    compativel com DEGRAU DE POUSO (subida sustentada)? SIM
+    compativel com DEGRAU INVERSO (decolagem)?          NAO
+  2o evento (fora de +-15.0s do 1o): t=85.9s delta=-0.59 deg [OPOSTO ao 1o -> compat. c/ decolagem]
+
+======================================================================
+00000183.BIN
+======================================================================
+  Duracao (boot): 309.9s -> 743.8s  (433.9s = 7.2 min)
+  Tipos de mensagem (59):
+    AHR2     n=20440
+    ARM      n=6
+    ATT      n=20440
+    AUXF     n=3
+    BARO     n=8176
+    BAT      n=4088
+    DCM      n=4088
+    DSF      n=402
+    EAHR     n=4088
+    EV       n=6
+    FILE     n=2779
+    FMT      n=164
+    FMTU     n=164
+    GPA      n=2044
+    GPS      n=2044
+    HEAT     n=409
+    IMU      n=61314
+    IOMC     n=394
+    MAG      n=12264
+    MAV      n=1200
+    MAVC     n=17
+    MODE     n=1
+    MSG      n=23
+    MULT     n=15
+    NTUN     n=4088
+    ORGN     n=44
+    PARM     n=990
+    PIDA     n=20438
+    PIDS     n=20438
+    PM       n=40
+    POS      n=20438
+    POWR     n=4088
+    RAD      n=410
+    RCI2     n=4091
+    RCIN     n=4091
+    RCO2     n=4088
+    RCOU     n=4088
+    RSSI     n=4088
+    SRTL     n=26
+    STAK     n=4016
+    STER     n=4088
+    THR      n=4088
+    UBX1     n=81
+    UBX2     n=81
+    UNIT     n=36
+    VER      n=1
+    VIBE     n=12264
+    XKF1     n=40880
+    XKF2     n=40880
+    XKF3     n=40880
+    XKF4     n=40880
+    XKF5     n=20440
+    XKFS     n=40880
+    XKQ      n=40880
+    XKT      n=164
+    XKV1     n=819
+    XKV2     n=819
+    XKY0     n=28104
+    XKY1     n=28104
+  Primeiro fix GPS 3D: boot=310.4s  GWk=2418 GMS=310267600  -> UTC=2026-05-13T14:11:07.600000+00:00  Lat=-0.0000032 Lng=-0.0000052 Status=3
+  detect_event(roll) global: t=738.7s  delta=+43.47 deg
+    compativel com DEGRAU DE POUSO (subida sustentada)? SIM
+    compativel com DEGRAU INVERSO (decolagem)?          NAO
+  2o evento (fora de +-15.0s do 1o): t=375.6s delta=+3.37 deg 

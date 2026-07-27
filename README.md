@@ -4,29 +4,46 @@
 
 Este repositório simula um USV de superfície (WhiteBoat, casco único) sob a perturbação de massa
 de um HUAUV pousando em um ponto excêntrico do convés, e compara a resposta de atitude prevista
-com um ensaio real.
+com ensaios reais.
 
-**Resultado central desta fase:** a partir só da geometria do casco (comprimento, separação e
-diâmetro dos flutuadores), da massa e do centro de gravidade do veículo, e da posição nominal do
-pad de pouso (`L/4`, `B/4`), o modelo **prevê** — sem nenhum parâmetro ajustado ao ensaio — o
-degrau de roll, o degrau de pitch e o período natural de roll, com erro de 0% a 9% em quatro
-eventos de roll e −15% a +1% em três eventos de pitch medidos em `data/raw/*.BIN`
-(`src/hydro.py`, `src/predicao.py`, `results/tabela_validacao.csv`; evidência completa em
-`docs/ACHADOS_AUDITORIA.md` e `docs/DECISOES.md`, 2026-07-27).
+**Resultado central: predição estática, não a simulação 6-GDL de um evento isolado.** A partir só
+da geometria do casco (comprimento, separação e diâmetro dos flutuadores), da massa e do centro de
+gravidade do veículo, e da posição nominal do pad de pouso (`x=L/4`, `y=B/4`), `src/predicao.py`
+**prevê** — sem nenhum parâmetro ajustado ao ensaio — um degrau estático de **roll = 2,12°** e
+**pitch = 1,85°**. Comparado a `data/raw/*.BIN` (`results/tabela_validacao.csv`,
+`results/RESULTADOS.md`), essa predição única bate dentro de **0% a 9% em quatro eventos de roll**
+e **−15% a +1% em três eventos de pitch** (`docs/ACHADOS_AUDITORIA.md` seção 5). Nenhum desses
+sete eventos é o de `data/raw/00000180.BIN` em t=66,8s — esse é um dos **dois eventos anômalos**
+do inventário (excentricidade implícita 56% acima do nominal) e aparece só na seção 7
+(Limitações), não como evidência de validação.
 
-Isto substitui a fase anterior, em que `GM_T` era um número digitado cujo próprio commit de
-introdução admitia ter sido "corrigido pelo ensaio" (`docs/CIRCULARIDADE.md`) — ou seja, o degrau
-de roll era usado tanto para **calibrar** o parâmetro quanto para **validar** o modelo. Agora a
-lógica se inverte: **o degrau de roll medido serve para inferir a excentricidade real do pouso em
-cada evento (`offset_implicado`, `razao_offset_B4` em `results/tabela_validacao.csv`) — ele não é
-mais evidência que valida `GM_T`, porque `GM_T` não depende mais dele.** O único parâmetro do
-modelo 6-GDL que continua sendo ajustado (não medido, não derivado de geometria) é o
-**amortecimento** (`D_coeffs` em `scripts/Overlay_SimVsExp.py`/`Validacao_2026.py`) — sem ele não
-há como capturar a taxa de decaimento da oscilação, e não há decaimento livre limpo nos dados para
-identificá-lo (`docs/ACHADOS_AUDITORIA.md` seção 8).
+Isto substitui a fase em que `GM_T` era um número digitado cujo próprio commit de introdução
+admitia ter sido "corrigido pelo ensaio" (`docs/CIRCULARIDADE.md`) — o degrau de roll era usado
+tanto para **calibrar** o parâmetro quanto para **validar** o modelo. Agora a lógica se inverte:
+**o degrau de roll medido serve para inferir a excentricidade real do pouso em cada evento**
+(`offset_implicado`, `razao_offset_B4` em `results/tabela_validacao.csv`) — ele não é mais
+evidência que valida `GM_T`, porque `GM_T` não depende mais dele. O único parâmetro do modelo
+6-GDL que continua sendo ajustado (não medido, não derivado de geometria) é o **amortecimento**
+(`D_coeffs`) — não há decaimento livre limpo nos dados para identificá-lo
+(`docs/ACHADOS_AUDITORIA.md` seção 8).
 
-O modelo é 6-GDL corpo rígido, `M·ν̇ + C(ν)ν + D(ν)ν + g(η) = τ_HUAUV + τ_ambiente`, integrado
+**Correção de física aplicada em 2026-07-27, depois da predição estática já estar validada:** o
+termo restaurador de `scripts/Overlay_SimVsExp.py`/`scripts/Validacao_2026.py` (a simulação 6-GDL
+completa, não a predição estática) usava `m_usv` sozinho para calcular a rigidez restauradora
+mesmo com o HUAUV pousado, em vez de `m_usv+m_HUAUV` — subestimando a rigidez em 41% enquanto
+pousado (`docs/ACHADOS_AUDITORIA.md` seção 12, `docs/DECISOES.md`). Corrigido: a rigidez agora
+muda no instante do contato. Isso muda todas as saídas da simulação 6-GDL (não da predição
+estática, que já estava correta e não foi tocada) — números antigos e novos em `docs/DECISOES.md`.
+Um número que a fase anterior reportou como resultado (erro de 1,62° caindo para 0,20° no evento
+de `00000180.BIN` t=66,8s) não é mais afirmado: além de depender da correção de física acima, esse
+evento é um dos dois anômalos, não uma validação — não deveria ter sido apresentado como resultado
+central, e não é mais.
+
+O modelo 6-GDL é corpo rígido, `M·ν̇ + C(ν)ν + D(ν)ν + g(η) = τ_HUAUV + τ_ambiente`, integrado
 numericamente (`scipy.integrate.solve_ivp`, DOP853) — ver `scripts/Overlay_SimVsExp.py:176-203`.
+Ele existe neste repositório para gerar as figuras de overlay temporal e retrato de fase (seção 6
+de `docs/ACHADOS_AUDITORIA.md`), não para produzir o número de validação — esse vem da predição
+estática, acima.
 
 ## 2. Requisitos e instalação
 
@@ -52,7 +69,7 @@ pip install numpy scipy matplotlib pymavlink
 
 python src/hydro.py                          # autoteste: hidrostática vs. docs/ACHADOS_AUDITORIA.md §11
 python src/predicao.py                       # autoteste: predições vs. §11
-python scripts/Overlay_SimVsExp.py           # relatório do evento principal + results/metrics_overlay.csv
+python scripts/Overlay_SimVsExp.py           # relatório de log único (evento anômalo, seção 7) + results/metrics_overlay.csv
 python scripts/Validacao_2026.py             # 5 cenários x 3 solvers
 python scripts/gerar_tabela_validacao.py     # results/tabela_validacao.csv (25 eventos, 6 logs)
 python scripts/fig_6_1_previsto_vs_medido.py # e fig_6_2 a fig_6_8, mesma forma
@@ -78,7 +95,7 @@ independente em `docs/ACHADOS_AUDITORIA.md`.
 |---|---|---|---|
 | `data/raw/00000178.BIN` | 2026-05-13 13:53:33 | 77.2 s | 3 (`results/tabela_validacao.csv`) |
 | `data/raw/00000179.BIN` | 2026-05-13 13:55:47 | 49.8 s | 2 |
-| `data/raw/00000180.BIN` | 2026-05-13 13:57:30 | 160.9 s | 5 — inclui o evento principal (t=66,8s) |
+| `data/raw/00000180.BIN` | 2026-05-13 13:57:30 | 160.9 s | 5 — inclui o evento anômalo usado por `Overlay_SimVsExp.py` (t=66,8s, seção 7) |
 | `data/raw/00000181.BIN` | 2026-05-13 14:03:18 | 46.2 s | 1 |
 | `data/raw/00000182.BIN` | 2026-05-13 14:04:47 | 52.6 s | 0 (item aberto, seção 7) |
 | `data/raw/00000183.BIN` | 2026-05-13 14:10:49 | 433.9 s | 14, inclui 1 anômalo de +43,47° |
@@ -119,7 +136,7 @@ por que só esses dois).
 | Offset implicado | Inversão da fórmula de degrau: que excentricidade explicaria o degrau medido? | `scripts/gerar_tabela_validacao.py:offset_implicado()` |
 
 **Arquivos de saída** (correção da violação registrada em `INVARIANTES.md`/fase anterior):
-`results/metrics_overlay.csv` (métricas do evento principal, gravado por
+`results/metrics_overlay.csv` (métricas do evento único de `Overlay_SimVsExp.py`, gravado por
 `scripts/Overlay_SimVsExp.py`) e `results/tabela_validacao.csv` (25 eventos, 19 colunas, gravado
 por `scripts/gerar_tabela_validacao.py`). `results/RESULTADOS.md` é gerado por
 `scripts/gerar_resultados_md.py` — nenhum número ali é digitado. `baseline/metrics_summary.csv`

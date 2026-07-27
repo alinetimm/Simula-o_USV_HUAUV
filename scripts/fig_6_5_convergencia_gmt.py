@@ -15,11 +15,13 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "src"))
 from hydro import hidrostatica
 
 M_USV, M_HUAUV, RHO = 24.37838, 10.0, 1025.0
-R_PAD_Y = 1.27616 / 4
+B = 1.000
+R_PAD_Y = B / 4  # braço transversal do roll = B/4 (era L/4 — bug, docs/ACHADOS_AUDITORIA.md §12.2)
 
 
 def implied_GM_T(dphi_deg):
-    return (M_HUAUV * R_PAD_Y) / (M_USV * np.sin(np.radians(dphi_deg)))
+    # massa total com o HUAUV pousado (era M_USV sozinho — mesmo bug de §12.1)
+    return (M_HUAUV * R_PAD_Y) / ((M_USV + M_HUAUV) * np.sin(np.radians(dphi_deg)))
 
 
 def main():

@@ -127,3 +127,65 @@ usado no modelo, apontando para `docs/CIRCULARIDADE.md`.
 | `GM_T` implícito (deriva) | "≈1.18 m (≈ atual)" | "≈1.49 m" (sem a alegação de bater com o atual) |
 
 Linhas atuais (`scripts/Overlay_SimVsExp.py`, pós-correção): docstring linhas 16-17 e 35-37.
+
+## 7. Reconciliação: `measure_step` (+0,52°) vs. `detectar_degraus` (−1,78°) para o pitch do evento 00000180 t=66,8s (2026-07-27, docs/ACHADOS_AUDITORIA.md §12.3)
+
+**Pergunta:** para o mesmo evento (o pouso de `00000180.BIN` em t=66,8s), `measure_step`
+(`scripts/Overlay_SimVsExp.py`) reporta o degrau de pitch como +0,52° (INCONCLUSIVO), e
+`detectar_degraus` (`src/eventos.py`, via `scripts/gerar_tabela_validacao.py`) reporta −1,78° para
+o que a tabela trata como "o mesmo evento" (par roll+pitch). Sinal E magnitude divergem.
+
+**Método de investigação:** isolei cada diferença entre as duas funções, testada uma de cada vez
+sobre o pitch bruto de `00000180.BIN` (script de verificação, não commitado, resultados abaixo):
+
+| Fator isolado | `measure_step`-style (média, sinal bruto) | `detectar_degraus`-style (mediana, sinal suavizado 25 amostras) |
+|---|---|---|
+| Ancorado em t=66,8s (instante do evento de **roll**) | **+0,51°** | +0,35° |
+| Ancorado em t=61,2s (instante que `detectar_degraus` acha, buscando **só no canal de pitch**) | −2,07° | **−1,78°** |
+
+**Causa identificada, em ordem de importância:**
+
+1. **Instante-âncora diferente (causa principal).** `measure_step` sempre mede pitch nas janelas
+   `BASELINE_WIN`/`FAST_WIN` relativas ao `t_land` **detectado no canal de roll** (66,8s) —
+   `scripts/Overlay_SimVsExp.py:294-296` (`load_experimental` chama `detect_event` só sobre
+   `att[:,1]`, o roll). `detectar_degraus`, quando `scripts/gerar_tabela_validacao.py` o roda
+   **separadamente sobre o canal de pitch** (`ev_pitch = detectar_degraus(t, pitch)`), busca o
+   maior degrau sustentado *do próprio pitch*, em qualquer instante do log — e acha 61,2s, **5,6s
+   antes** do evento de roll, não o mesmo instante. Isolando só esse fator (linha "ancorado em
+   66,8s" da tabela acima, comparando as duas colunas), sinal e ordem de grandeza já concordam
+   razoavelmente (+0,51° vs +0,35°) — o sinal só inverte quando o ancoramento muda.
+2. **Estatística e suavização (causa secundária).** Com o mesmo ancoramento, ainda sobra uma
+   diferença de ~30% entre média/sinal bruto (+0,51°) e mediana/sinal suavizado (+0,35°) —
+   esperado, dado o ruído do canal (σ_pitch=0,769°, seção 8 de `docs/ACHADOS_AUDITORIA.md`), mas
+   não é a causa do sinal invertido.
+3. **Causa física raiz: não há degrau de pitch em t≈61-67s — há uma deriva em V.** Plotando o
+   pitch bruto de t=53 a t=90s: o sinal **decai monotonicamente** de +7,15° (t=53,1s) até um
+   **mínimo de ~+2,8° por volta de t=65-67s**, e depois **sobe de novo** até +5° por t=80s. O
+   evento de roll (t=66,8s) cai por coincidência perto do fundo desse V. `detectar_degraus`,
+   projetado para achar degraus SUSTENTADOS (nível estável antes E depois), não tem como
+   distinguir uma deriva em V de um degrau real — ele mede a maior diferença de mediana entre uma
+   janela "antes" e "depois" em qualquer ponto, e a perna descendente do V (t≈53 a t≈65) produz
+   exatamente esse padrão sem ser, fisicamente, um evento discreto. Isso é consistente com o que
+   `docs/ACHADOS_AUDITORIA.md` seção 8 já registra sobre este log ("sem decaimento livre",
+   "excitação persistente por ondas") — só que ali a advertência é sobre a janela de deriva
+   *pós*-evento (`DRIFT_WIN`); aqui o mesmo tipo de contaminação aparece também *ao redor* do
+   instante do evento, no canal de pitch especificamente.
+
+**Conclusão:** os dois números não descrevem o mesmo fenômeno físico. `+0,52°` é "quanto o pitch
+mudou entre a janela de repouso e a janela rápida, ancoradas no instante em que o *roll* deu um
+degrau" (e o próprio `measure_step` já sinaliza que isso é ruído, `INCONCLUSIVO`). `−1,78°` é "o
+maior degrau sustentado que existe em algum lugar do canal de pitch deste log" — que por acaso é a
+perna descendente de uma deriva em V, não um evento de pouso. Nenhum dos dois está "errado" na sua
+própria definição; a incompatibilidade é porque **o pareamento roll↔pitch de
+`scripts/gerar_tabela_validacao.py` assume que o maior degrau de pitch do log é o mesmo evento
+físico do maior degrau de roll**, e para `00000180.BIN` isso não se sustenta.
+
+**Não corrigido nesta fase** — fora do escopo desta fase (que só permite alterar o termo
+restaurador de `Overlay_SimVsExp.py`/`Validacao_2026.py` e os braços de alavanca de
+`fig_6_5`/`fig_6_6`; `measure_step` e `detectar_degraus` não estão no escopo). Registrado aqui
+como exigido pelo critério de aceitação seção 12.4. **Implicação para `results/tabela_validacao.csv`**:
+os valores de pitch pareados por `detectar_degraus` (incluindo eventos além do 00000180 t=66,8s)
+podem sofrer do mesmo problema — o pareamento por proximidade temporal (`src/eventos.py:parear_eventos`)
+não verifica se o "degrau" de cada canal é fisicamente um degrau ou uma fatia de deriva contínua.
+Isso deveria ser tratado — junto com uma correção real de `measure_step`/`detectar_degraus` — como
+item de uma fase futura, não decidido aqui.
