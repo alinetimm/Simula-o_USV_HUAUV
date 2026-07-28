@@ -25,22 +25,29 @@ com ensaios reais.
   hipótese candidata para o desvio de 12%, não uma confirmação — não há medição direta de `s` além
   da cota do desenho.
 
-**Medido, não validado:**
+**Discrepância aberta:**
 
-- **Offset longitudinal do ponto de pouso (`x`)** — entre **~6,8cm** (janela `W=12s`) e **~11,8cm**
-  (janela `W=6s`), contra **31,9cm** (`x=L/4`) assumidos até aqui (`docs/DEGRAU_OU_RAMPA.md`,
-  `docs/DECISOES.md`, 2026-07-28). A diferença entre janelas é o próprio ponto: o sinal de pitch
-  nos eventos centrais é pequeno demais frente ao ruído ambiente (`docs/PODER_DO_TESTE.md`) para
-  produzir uma medida estável — o `x=L/4` usado até esta fase para toda a predição de pitch **foi
-  ele mesmo ajustado contra pitch medido numa janela contaminada por transiente** (a mesma falha
-  metodológica que motivou `docs/DEGRAU_OU_RAMPA.md`), então não tem proveniência independente do
-  próprio dado que deveria confirmar. `x=L/4` está excluído a **~2,7σ** da medida em `W=12s`. Por
-  isso pitch deixou de ser lido como validação do modelo e passou a ser lido como **medida** desse
-  offset — com a ressalva explícita de que a medida em si depende da janela.
+- **Resposta estática de pitch** — a geometria do pad de pouso é fixada (`x=L/4` do flutuador,
+  `y=B/4`, seção 5 de `docs/ACHADOS_AUDITORIA.md`), não ajustada a dado nenhum; com ela,
+  `src/predicao.py` prevê **`1,85°`** (com `x=1/4` do flutuador, `1276mm`) — ou **`1,45°`** se
+  `x` fosse lido como `1/4` de uma cota de convés de `1000mm` em vez do flutuador, uma ambiguidade
+  de leitura registrada, não resolvida, em `docs/AMBIGUIDADE_GEOMETRICA.md` (muda a predição em
+  28%; os scripts hoje usam a leitura do flutuador). Contra isso, o pitch medido nos três eventos
+  centrais é **`0,40° ± 0,54°`** em `W=12s` ou **`0,68° ± 0,76°`** em `W=6s`
+  (`docs/DEGRAU_OU_RAMPA.md`, `docs/JANELAS_POR_CANAL.md`) — **a medida fica de 1,5σ a 2,7σ abaixo
+  da predição de `1,85°`, dependendo da janela.** Sugestivo de uma discrepância real, mas não
+  conclusivo com `n=3`. Três explicações possíveis, **nenhuma testável com os dados atuais**
+  (`docs/TRIM_ESTATICO.md`, `docs/PODER_DO_TESTE.md`): erro em `I_L` (a inércia da linha d'água
+  longitudinal, análogo ao erro de `I_wp` que invalidou o `GM_T` da dissertação — seção 4,
+  ACHADOS); amortecimento longitudinal não identificado (sem decaimento livre limpo nos dados,
+  seção 8 de ACHADOS); ou o sinal simplesmente estar no piso de ruído (SNR marginal,
+  `docs/PODER_DO_TESTE.md`). Esta discrepância **não é lida como medida do offset `x`** — a
+  geometria do pad está fixada, e a discrepância é entre modelo e medida, não entre duas hipóteses
+  de posição de pouso.
 
 **Não validado:** amortecimento (`D_coeffs` — não há decaimento livre limpo nos dados,
 `docs/ACHADOS_AUDITORIA.md` seção 8), Coriolis, acoplamento entre graus de liberdade, efeito de
-solo, heave, surge, sway, yaw, e **a resposta estática de pitch** (motivo acima).
+solo, heave, surge, sway, yaw.
 
 Isto substitui a fase em que `GM_T` era um número digitado cujo próprio commit de introdução
 admitia ter sido "corrigido pelo ensaio" (`docs/CIRCULARIDADE.md`) — o degrau de roll era usado

@@ -653,3 +653,51 @@ pendentes, `scripts/Overlay_SimVsExp.py` — só a assinatura de `detect_event`,
 `results/*`, `baseline_v4/`, `docs/JANELAS_POR_CANAL.md`, `docs/ERRATA.md`,
 `docs/DEGRAU_OU_RAMPA.md`) foram alterados. `src/hydro.py` e `src/predicao.py` não foram tocados.
 `data/raw/` não foi tocado. Nenhum push executado.
+
+## 2026-07-28 — Correção ao item 6 anterior: geometria do pad é fixada, pitch não mede `x` — vira discrepância aberta
+
+**Decisão do usuário.** A geometria do pad de pouso é fixada pela usuária (`x=L/4`, `y=B/4`) —
+não deve ser tratada como algo que o pitch medido re-infere. A leitura de `x_implicado` como
+"medida do offset" (entrada anterior, item 6) foi substituída: a discrepância entre `1,85°`
+previsto e `~0,40-0,68°` medido é entre **modelo e medida**, não entre duas hipóteses de posição
+de pouso. Só o item 6 do prompt anterior foi substituído — itens 0-5 e 7 permanecem como
+executados e commitados.
+
+### README seção 1 — nova estrutura de três blocos
+
+VALIDADO (hidrostática, período 4%, roll 1,86°±0,10° vs 2,12°, 12% sistemático, `GM_T` efetivo
+2,2345m) inalterado. **"Medido, não validado" removido, substituído por "Discrepância aberta":**
+pitch previsto `1,85°` (`x=L/4` do flutuador, fixo) contra medido `0,40°±0,54°` (`W=12s`) ou
+`0,68°±0,76°` (`W=6s`) — `1,5σ` a `2,7σ` abaixo da predição conforme a janela. Três explicações
+listadas, nenhuma testável com os dados atuais: erro em `I_L`, amortecimento longitudinal não
+identificado, ou sinal no piso de ruído. Declarado explicitamente que a discrepância **não** é
+lida como medida de `x`.
+
+### `docs/AMBIGUIDADE_GEOMETRICA.md` (novo)
+
+"1/4 do comprimento" admite duas leituras não resolvidas pelo texto de ACHADOS: `1/4` do
+comprimento do flutuador (`L=1276,16mm` → `x=319,04mm` → pitch previsto `1,8528°`) ou `1/4` de
+uma cota de convés de `1000mm` (→ `x=250,00mm` → `1,4517°`) — diferença de **27,6% (~28%)**,
+confirmada por `src/predicao.py` com os dois valores de `x`. Todos os scripts hoje usam a leitura
+do flutuador. Registrado como pendente de medição — nenhum dado deste repositório resolve qual
+cota o pad realmente referencia.
+
+### `docs/TRIM_ESTATICO.md` (novo)
+
+Examina se `+5,11°` de trim estático de pitch é explicável pela caixa de hardware
+(`m_caixa=24,37838−21,987=2,39138kg`). Medido, para contexto, o pitch de baseline nos 6 logs:
+varia de `0,33°` a `6,92°` (média `≈3,6°`) — variação de ~20× entre sessões, ela mesma um indício
+de artefato de calibração por sessão, não de trim estrutural fixo. `AHRS_TRIM_Y=−1,96°`, idêntico
+nos 6 logs, pequeno e na direção errada para explicar `+5,11°`. Braço necessário para a caixa
+explicar `5,11°` via o mesmo balanço de torque estático usado em todo o repositório: `d = sin(5,11°)
+× m_usv × GM_L / m_caixa = 2,606m` — **mais de duas vezes o comprimento do flutuador (`L=1,27616m`)
+— fisicamente impossível.** Conclusão: offset de montagem/calibração do AHRS, não a caixa.
+Não afeta nenhum degrau (toda métrica é diferença entre janelas, um viés constante cancela).
+Verificado por busca em todo `scripts/*.py`/`src/*.py`: nenhum script usa atitude absoluta de
+pitch (só diferenças de janela ou `eta=zeros(12)` no início da simulação).
+
+### Escopo desta correção
+
+Só `README.md` (seção 1), `docs/AMBIGUIDADE_GEOMETRICA.md` (novo) e `docs/TRIM_ESTATICO.md` (novo)
+foram alterados. Nada de `src/`, `scripts/*.py`, `results/*`, `baseline_v4/` foi tocado — os itens
+0-5 e 7 da fase anterior continuam válidos como estavam. Nenhum push executado.
