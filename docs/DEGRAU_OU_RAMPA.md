@@ -1,151 +1,310 @@
-# DEGRAU_OU_RAMPA.md — discriminante degrau-vs-rampa nos 25 eventos, roll e pitch
+# Degrau ou rampa? — metodologia corrigida (gap=4,0s, janelas simétricas)
 
-**Este documento é só análise. Nada em `src/eventos.py`, `results/tabela_validacao.csv` ou nas
-figuras foi alterado.** Item 1 de uma fase que exige aprovação antes do item 2
-(docs/ACHADOS_AUDITORIA.md seção 13.1).
+Este documento substitui integralmente a versão anterior (commit `de710b5`),
+invalidada pelo usuário: `docs/ACHADOS_AUDITORIA.md` seção 13.1 especificava
+`gap=1,0s` e pares de janela `(4, 2,5)`, `(8, 5)`, `(16, 10)`, deixando apenas
+1,5s de dado após o evento na janela mais estreita. O período natural de roll
+é 0,604s (seção 5, ACHADOS); a acomodação a 5% de um sistema de segunda ordem
+com esse período leva de **1,9s** (`ζ=0,15`) a **5,8s** (`ζ=0,05`). A janela
+estreita media o transiente, não o nível assentado — por isso `|delta|`
+crescia da janela estreita para a larga mesmo em cima de um degrau
+verdadeiro, e por isso 17 dos 18 veredictos RAMPA da versão anterior
+dispararam só por causa da janela estreita não cobrir a acomodação. Nenhuma
+das duas leituras oferecidas naquele relatório era válida.
 
-## Método
+Este documento é puramente diagnóstico: **não altera `src/eventos.py`, a
+tabela nem as figuras.**
 
-Para cada evento independentemente detectado por `src/eventos.detectar_degraus` em cada canal
-(roll e pitch, cada canal com sua própria lista de instantes — **não** o instante pareado/médio de
-`results/tabela_validacao.csv`; ver nota metodológica abaixo), recalculei o degrau
-`d = mediana(sinal suavizado, janela posterior) − mediana(sinal suavizado, janela anterior)` com
-três pares `(pre, post)`: `(4, 2.5)`, `(8, 5)`, `(16, 10)`, `gap=1s` fixo, suavização de 25 amostras
-fixa (mesmos defaults de `src/eventos.py`) — só `pre`/`post` variam, como pedido. Também ajustei
-uma reta (`np.polyfit` grau 1) em `[tc−8, tc−1)` (janela anterior) e em `(tc+1, tc+5]` (janela
-posterior), separadamente, reportando a inclinação em °/s.
+## 1. Metodologia
 
-**Nota metodológica importante:** a primeira tentativa avaliou os dois canais no instante
-*pareado* (médio) de cada linha da tabela. Isso mistura o instante próprio de cada canal — para
-eventos pareados, o roll e o pitch quase nunca compartilham o mesmo instante exato (ex.:
-`00000178.BIN`: roll em t=284,1s, pitch em t=280,8s — 3,3s de diferença), e avaliar um canal no
-instante do outro reintroduz exatamente o problema de âncora que `docs/RASTREABILIDADE.md` seção 7
-já tinha diagnosticado. Descartei essa primeira tentativa e refiz avaliando cada canal no seu
-**próprio** instante detectado — o mesmo instante que efetivamente produziu o valor gravado em
-`results/tabela_validacao.csv` (conferido: bate exatamente, coluna "orig(8,5)" abaixo).
+- **Gap = 4,0s** de cada lado do evento — exclui a subida abrupta do degrau
+  (que dura frações de segundo a poucos segundos nos eventos observados).
+  É a **largura da janela**, não o gap, que precisa ultrapassar o tempo de
+  acomodação para medir o nível assentado.
+- **Janelas simétricas W = 3, 6 e 12s** dos dois lados do evento:
+  antes = `[tc-gap-W, tc-gap)`, depois = `(tc+gap, tc+gap+W]`.
+  `W=12s` ultrapassa com folga até o pior caso de acomodação (5,8s, `ζ=0,05`).
+  `W=6s` cobre amortecimento moderado (`ζ≈0,10`) mas não o pior caso. `W=3s`
+  ainda captura parte do transiente na maioria dos cenários de amortecimento
+  — serve de contraste, não de medida confiável isolada.
+- **Delta** = mediana do sinal suavizado (`uniform_filter1d`, janela 25
+  amostras) na janela depois, menos mediana na janela antes.
+- **Inclinações** ajustadas por `np.polyfit` grau 1, separadamente nas
+  janelas antes e depois, sempre em `W=12s` (a mais larga disponível — usar a
+  mesma largura nas duas pontas evita comparar inclinações medidas em
+  intervalos de tamanhos diferentes).
+- **SEM_JANELA_SUFICIENTE**: quando o log não comporta `W=12s` simétrico a
+  partir do gap (evento perto do início/fim do log, ou perto de outro
+  evento), o evento é reportado com o maior `W` que efetivamente coube — os
+  deltas maiores nunca são extrapolados a partir de dados que não existem.
 
-## Classificação (regra dada, aplicada literalmente)
+## 2. Classificação (ordem de precedência)
 
-- **DEGRAU**: variação de `|delta|` entre as três larguras `< 25%` **E** as duas inclinações
-  `< 0,1°/s` em módulo.
-- **RAMPA**: `|delta|` cresce `> 60%` ao dobrar a janela, em **qualquer uma** das duas duplicações
-  (`(4,2.5)→(8,5)` ou `(8,5)→(16,10)`).
-- **AMBÍGUO**: nem um nem outro.
+1. **INDISCRIMINAVEL** — `SNR = |delta(W=6)| / σ_canal < 3,0`. O teste não
+   tem poder estatístico neste nível de ruído; não é classificado como rampa
+   nem como degrau.
+2. **RAMPA** — `|delta|` cresce mais de 60% de `W=6` para `W=12` **E** as
+   duas inclinações ajustadas em `W=12` superam 0,1°/s **E** têm o mesmo
+   sinal.
+3. **DEGRAU** — `|delta|` varia menos de 25% entre `W=6` e `W=12` **E** as
+   duas inclinações em `W=12` ficam abaixo de 0,1°/s em módulo.
+4. **AMBIGUO** — o resto.
 
-Variação = `(max|delta| − min|delta|) / max|delta| × 100`. Crescimento por duplicação =
-`(|delta_maior| − |delta_menor|) / |delta_menor| × 100`.
+`σ_roll = 0,520°`, `σ_pitch = 0,769°` (seção 8, ACHADOS). SNR usa
+`delta(W=6)` porque é a menor janela em que a acomodação de amortecimento
+moderado já terminou; ainda assim o SNR é reportado ao lado de cada veredito
+para que a leitura não dependa dessa escolha às cegas.
 
-## Tabela completa (38 análises: 25 linhas da tabela → alguns eventos pareados, cada canal contado uma vez)
+**Decisões de projeto não fixadas explicitamente pelo usuário, registradas
+aqui**: (a) as inclinações usadas nos testes de RAMPA/DEGRAU são sempre as de
+`W=12` (a mais larga disponível, mais robusta a ruído de curto prazo);
+(b) o SNR usa `delta(W=6)`, não `delta(W=12)` nem `delta(W=3)`.
 
-| log | canal | tc (s) | orig (8,5) | d(4,2.5) | d(8,5) | d(16,10) | incl. antes | incl. depois | **classificação** |
+## 3. Tabela completa — 38 eventos (largura de janela)
+
+Cada canal é avaliado no **seu próprio instante** detectado por
+`detectar_degraus` (não no instante médio pareado), reproduzindo exatamente o
+método de `results/tabela_validacao.csv`.
+
+| log | canal | tc (s) | Wmax (s) | Δ(W=3) | Δ(W=6) | Δ(W=12) | incl.antes(W=12) | incl.depois(W=12) | SNR | Classificação |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 178 | roll  | 284,1 | 12,0 | +1,63 | +1,81 | +1,89 | -0,050 | +0,053 | 3,5  | **DEGRAU** |
+| 178 | roll  | 333,0 | 1,2  | —     | —     | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=1,2s) |
+| 178 | pitch | 280,8 | 12,0 | -0,48 | -0,59 | -0,31  | -0,078 | +0,127 | 0,8  | INDISCRIMINAVEL |
+| 178 | pitch | 316,8 | 12,0 | -2,93 | -2,25 | -1,78  | -0,057 | +0,240 | 2,9  | INDISCRIMINAVEL |
+| 179 | roll  | 64,3  | 4,0  | +2,16 | —     | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=4,0s) |
+| 179 | roll  | 94,1  | 8,0  | -1,17 | -1,05 | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=8,0s) |
+| 179 | pitch | 100,8 | 1,3  | —     | —     | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=1,3s) |
+| 180 | roll  | 66,8  | 9,7  | +3,15 | +3,03 | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=9,7s) |
+| 180 | roll  | 129,9 | 12,0 | +2,00 | +1,73 | +1,18  | -0,051 | -0,150 | 3,3  | AMBIGUO |
+| 180 | roll  | 180,4 | 12,0 | -1,62 | -1,94 | -0,36  | -0,016 | +0,230 | 3,7  | AMBIGUO |
+| 180 | roll  | 207,1 | 2,9  | —     | —     | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=2,9s) |
+| 180 | pitch | 61,2  | 4,1  | -2,30 | —     | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=4,1s) |
+| 180 | pitch | 88,6  | 12,0 | -2,99 | -2,89 | -2,10  | +0,074 | +0,136 | 3,8  | AMBIGUO |
+| 180 | pitch | 132,3 | 12,0 | -2,12 | -0,68 | +0,29  | +0,164 | +0,061 | 0,9  | INDISCRIMINAVEL |
+| 180 | pitch | 183,3 | 12,0 | +1,41 | +0,78 | +0,59  | +0,019 | -0,203 | 1,0  | INDISCRIMINAVEL |
+| 180 | pitch | 209,0 | 1,0  | —     | —     | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=1,0s) |
+| 181 | roll  | 207,4 | 12,0 | +2,07 | +1,98 | +2,10  | +0,024 | +0,016 | 3,8  | **DEGRAU** |
+| 181 | pitch | 200,6 | 9,3  | +2,91 | +1,02 | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=9,3s) |
+| 183 | roll  | 375,6 | 12,0 | +4,61 | +5,27 | +5,81  | +0,040 | +0,126 | 10,1 | AMBIGUO |
+| 183 | roll  | 404,1 | 12,0 | -2,61 | -1,80 | -0,58  | +0,259 | +0,059 | 3,5  | AMBIGUO |
+| 183 | roll  | 448,3 | 12,0 | +1,56 | +1,57 | +1,08  | -0,006 | -0,168 | 3,0  | AMBIGUO |
+| 183 | roll  | 477,0 | 12,0 | +1,48 | +1,34 | +0,96  | -0,015 | -0,075 | 2,6  | INDISCRIMINAVEL |
+| 183 | roll  | 563,0 | 12,0 | +2,20 | +1,85 | +1,32  | +0,036 | -0,126 | 3,6  | AMBIGUO |
+| 183 | roll  | 608,3 | 12,0 | +1,26 | +0,72 | +0,40  | -0,016 | -0,143 | 1,4  | INDISCRIMINAVEL |
+| 183 | roll  | 663,0 | 12,0 | +1,43 | +0,88 | -0,14  | -0,145 | -0,135 | 1,7  | INDISCRIMINAVEL |
+| 183 | roll  | 702,6 | 12,0 | -1,47 | -1,71 | -1,37  | +0,036 | +0,110 | 3,3  | AMBIGUO |
+| 183 | roll  | 738,7 | 1,0  | —     | —     | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=1,0s) |
+| 183 | pitch | 324,0 | 10,1 | -3,08 | -3,06 | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=10,1s) |
+| 183 | pitch | 369,8 | 12,0 | -4,37 | -2,89 | -3,15  | +0,035 | +0,154 | 3,8  | AMBIGUO |
+| 183 | pitch | 403,2 | 12,0 | -2,70 | -2,13 | -1,57  | +0,283 | +0,227 | 2,8  | INDISCRIMINAVEL |
+| 183 | pitch | 447,5 | 12,0 | -1,85 | -1,54 | -0,73  | +0,035 | +0,146 | 2,0  | INDISCRIMINAVEL |
+| 183 | pitch | 472,5 | 12,0 | -1,60 | -1,28 | -0,74  | -0,002 | +0,129 | 1,7  | INDISCRIMINAVEL |
+| 183 | pitch | 502,2 | 12,0 | +3,00 | +2,81 | +2,27  | -0,065 | -0,103 | 3,7  | AMBIGUO |
+| 183 | pitch | 569,0 | 12,0 | -0,96 | -0,58 | -0,38  | +0,098 | -0,044 | 0,8  | INDISCRIMINAVEL |
+| 183 | pitch | 598,0 | 12,0 | -2,89 | -0,35 | +0,68  | +0,148 | +0,109 | 0,5  | INDISCRIMINAVEL |
+| 183 | pitch | 642,8 | 12,0 | +2,60 | +2,07 | +1,81  | -0,005 | -0,076 | 2,7  | INDISCRIMINAVEL |
+| 183 | pitch | 685,7 | 12,0 | +3,25 | +2,90 | +0,75  | -0,245 | -0,126 | 3,8  | AMBIGUO |
+| 183 | pitch | 738,3 | 1,4  | —     | —     | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=1,4s) |
+
+**Contagens**: DEGRAU 2/38, AMBIGUO 11/38, INDISCRIMINAVEL 13/38,
+SEM_JANELA_SUFICIENTE 12/38. **Nenhum evento é classificado RAMPA** sob a
+metodologia corrigida — a categoria RAMPA da versão anterior era inteiramente
+um artefato da janela curta, exatamente como o usuário diagnosticou.
+
+## 4. Teste independente de razão roll:pitch
+
+Um pouso real em `(x, y)` (offset do centro de massa do HUAUV em relação ao
+centro do convés, eixos longitudinal/transversal) produz, no equilíbrio
+estático:
+
+```
+|pitch/roll| = (x/GM_L) / (y/GM_T)
+```
+
+Para o pad nominal `(x,y) = (L/4, B/4) = (0,319, 0,250)m`, isso vale
+`(0,319/2,870)/(0,250/1,966) = 0,874`. Este teste **não depende de janela**
+— usa o delta no maior `W` simétrico disponível (até 12s) para cada canal,
+no seu próprio instante, e compara a razão de magnitudes. Eventos cujos
+degraus de roll e pitch têm o **mesmo sinal** estão em outro quadrante de
+pouso (o par nominal produz sinais opostos — seção 5.4, ACHADOS) e não são
+comparados a 0,874; para eles é reportado o `x/y` que a razão medida
+implicaria.
+
+| log | tr (s) | tp (s) | roll | pitch | Wr | Wp | razão \|p/r\| | desvio de 0,874 | quadrante |
 |---|---|---|---|---|---|---|---|---|---|
-| 00000178 | roll | 284,1 | +2,12 | +2,35 | +2,12 | +1,84 | +0,076 | −0,106 | AMBÍGUO |
-| 00000178 | roll | 333,0 | −3,17 | −2,58 | −3,17 | −1,69 | −0,155 | −0,168 | AMBÍGUO |
-| 00000178 | pitch | 280,8 | −1,57 | −1,61 | −1,57 | −1,26 | +0,216 | +0,078 | AMBÍGUO |
-| 00000178 | pitch | 316,8 | −2,98 | −0,30 | −2,98 | −2,88 | −0,358 | −0,946 | **RAMPA** |
-| 00000179 | roll | 64,3 | +1,42 | +0,34 | +1,42 | +1,21 | +0,604 | −0,084 | **RAMPA** |
-| 00000179 | roll | 94,1 | −1,71 | −1,98 | −1,71 | −1,19 | +0,043 | +0,240 | AMBÍGUO |
-| 00000179 | pitch | 100,8 | −1,10 | −1,06 | −1,10 | −1,06 | +0,090 | −0,039 | **DEGRAU** |
-| 00000180 | roll | 66,8 | +3,23 | +0,99 | +3,23 | +2,86 | +0,063 | +0,721 | **RAMPA** |
-| 00000180 | roll | 129,9 | +2,31 | +1,97 | +2,31 | +1,66 | +0,193 | +0,184 | AMBÍGUO |
-| 00000180 | roll | 180,4 | −2,07 | −1,81 | −2,07 | −1,87 | +0,042 | −0,249 | AMBÍGUO |
-| 00000180 | roll | 207,1 | −1,94 | −2,08 | −1,94 | −1,93 | +0,003 | +0,091 | **DEGRAU** |
-| 00000180 | pitch | 61,2 | −1,78 | −0,99 | −1,78 | −1,64 | −0,392 | −0,245 | **RAMPA** |
-| 00000180 | pitch | 88,6 | −2,47 | −0,84 | −2,47 | −2,40 | −0,332 | −0,365 | **RAMPA** |
-| 00000180 | pitch | 132,3 | −1,73 | −1,04 | −1,73 | −0,54 | −0,220 | −0,039 | **RAMPA** |
-| 00000180 | pitch | 183,3 | +1,87 | +1,05 | +1,87 | +1,14 | +0,139 | +0,458 | **RAMPA** |
-| 00000180 | pitch | 209,0 | +1,87 | +1,80 | +1,87 | +1,41 | +0,085 | +0,067 | **DEGRAU** |
-| 00000181 | roll | 207,4 | +2,16 | +2,41 | +2,16 | +2,11 | −0,007 | −0,031 | **DEGRAU** |
-| 00000181 | pitch | 200,6 | +2,52 | +0,08 | +2,52 | +2,04 | +0,583 | +0,055 | **RAMPA** |
-| 00000183 | roll | 375,6 | +3,37 | +0,89 | +3,37 | +4,81 | +0,541 | +0,357 | **RAMPA** |
-| 00000183 | roll | 404,1 | −1,72 | −0,65 | −1,72 | −0,70 | −0,445 | +0,029 | **RAMPA** |
-| 00000183 | roll | 448,3 | +1,63 | +1,44 | +1,63 | +1,58 | +0,067 | +0,085 | **DEGRAU** |
-| 00000183 | roll | 477,0 | +1,54 | +1,38 | +1,54 | +1,40 | +0,095 | +0,014 | **DEGRAU** |
-| 00000183 | roll | 563,0 | +1,93 | +1,27 | +1,93 | +1,89 | +0,061 | +0,317 | AMBÍGUO |
-| 00000183 | roll | 608,3 | +1,85 | +2,35 | +1,85 | +1,16 | −0,096 | +0,021 | AMBÍGUO |
-| 00000183 | roll | 663,0 | +1,68 | +1,39 | +1,68 | +0,87 | +0,043 | −0,062 | AMBÍGUO |
-| 00000183 | roll | 702,6 | −1,30 | −0,59 | −1,30 | −1,37 | −0,150 | −0,178 | **RAMPA** |
-| 00000183 | roll | 738,7 | +43,47 | +23,98 | +43,47 | +43,28 | +0,018 | +14,544 | **RAMPA** |
-| 00000183 | pitch | 324,0 | −2,83 | n/d | −2,83 | −2,42 | −0,038 | −0,239 | AMBÍGUO (dados insuf.) |
-| 00000183 | pitch | 369,8 | −5,41 | −2,02 | −5,41 | −3,30 | −0,314 | −1,010 | **RAMPA** |
-| 00000183 | pitch | 403,2 | −2,76 | −1,93 | −2,76 | −2,11 | −0,225 | −0,264 | AMBÍGUO |
-| 00000183 | pitch | 447,5 | −2,62 | −2,72 | −2,62 | −1,79 | +0,058 | +0,036 | AMBÍGUO |
-| 00000183 | pitch | 472,5 | −1,79 | −0,94 | −1,79 | −1,41 | −0,054 | −0,331 | **RAMPA** |
-| 00000183 | pitch | 502,2 | +2,47 | +1,34 | +2,47 | +2,45 | +0,274 | +0,139 | **RAMPA** |
-| 00000183 | pitch | 569,0 | −1,14 | −0,55 | −1,14 | −0,53 | −0,187 | −0,132 | **RAMPA** |
-| 00000183 | pitch | 598,0 | −2,94 | −2,07 | −2,94 | −0,93 | −0,041 | +0,047 | AMBÍGUO |
-| 00000183 | pitch | 642,8 | +2,51 | +2,59 | +2,51 | +2,19 | −0,059 | +0,038 | **DEGRAU** |
-| 00000183 | pitch | 685,7 | +2,79 | +1,16 | +2,79 | +1,25 | +0,418 | −0,010 | **RAMPA** |
-| 00000183 | pitch | 738,3 | −4,43 | +1,60 | −4,43 | −4,38 | −0,272 | −2,686 | **RAMPA** |
+| 178 | 284,1 | 280,8 | +1,89 | -0,31 | 12,0s | 12,0s | 0,161 | -81,6% | nominal |
+| 179 | 94,1  | 100,8 | -1,00 | -1,72 | 8,0s  | 1,3s  | — | — | **mesmo sinal** → x/y=2,501 (nominal 1,276) |
+| 180 | 66,8  | 61,2  | +2,79 | -2,48 | 9,7s  | 4,1s  | 0,887 | +1,5% | nominal |
+| 180 | 129,9 | 132,3 | +1,18 | +0,29 | 12,0s | 12,0s | — | — | **mesmo sinal** → x/y=0,361 (nominal 1,276) |
+| 180 | 180,4 | 183,3 | -0,36 | +0,59 | 12,0s | 12,0s | 1,646 | +88,3% | nominal |
+| 180 | 207,1 | 209,0 | -1,58 | +2,27 | 2,9s  | 1,0s  | 1,437 | +64,4% | nominal (mas Wr,Wp << 12) |
+| **181** | **207,4** | **200,6** | **+2,10** | **+0,24** | 12,0s | 9,3s | — | — | **mesmo sinal** → x/y=0,167 (nominal 1,276) — evento citado pelo usuário |
+| 183 | 375,6 | 369,8 | +5,81 | -3,15 | 12,0s | 12,0s | 0,542 | -38,0% | nominal |
+| 183 | 404,1 | 403,2 | -0,58 | -1,57 | 12,0s | 12,0s | — | — | **mesmo sinal** → x/y=3,964 (nominal 1,276) |
+| 183 | 448,3 | 447,5 | +1,08 | -0,73 | 12,0s | 12,0s | 0,670 | -23,3% | nominal |
+| 183 | 477,0 | 472,5 | +0,96 | -0,74 | 12,0s | 12,0s | 0,779 | -10,9% | nominal |
+| 183 | 563,0 | 569,0 | +1,32 | -0,38 | 12,0s | 12,0s | 0,288 | -67,1% | nominal |
+| 183 | 738,7 | 738,3 | +65,24| -4,02 | 1,0s  | 1,4s  | 0,062 | -93,0% | nominal (Wr,Wp minúsculas — evento de perturbação grande, provavelmente colisão, não pouso suave) |
 
-`00000182.BIN`: nenhum evento em nenhum canal (já registrado em `docs/ACHADOS_AUDITORIA.md`
-item 10.2), nada a classificar.
+**Leitura**: nenhum dos pares "nominais" (sinais opostos) reproduz 0,874 com
+proximidade — os desvios variam de +1,5% a -93%. Só um par (180@66,8/61,2)
+chega perto (+1,5%), e é justamente um dos poucos com janela reduzida em
+ambos os canais (Wr=9,7s, Wp=4,1s), o que enfraquece a confiança nesse
+próprio acerto. Isso sugere que **a razão teórica de pouso pontual rígido em
+`(L/4,B/4)` não está sendo reproduzida com fidelidade por nenhum evento
+individual** — nem quando os sinais têm a orientação esperada. Quatro pares
+têm sinais iguais, indicando pouso em outro quadrante (ou, alternativamente,
+que pelo menos um dos dois deltas envolvidos está dominado por ruído e não
+reflete o sinal físico real — ver nota abaixo).
 
-**Contagem: DEGRAU=7/38, RAMPA=18/38, AMBÍGUO=12/38, AMBÍGUO por dados insuficientes=1/38.**
+**Nota de cautela sobre os pares de sinal igual**: em três dos quatro casos
+(179@94,1/100,8; 180@129,9/132,3; 181@207,4/200,6), o canal pitch tem SNR
+baixo ou janela insuficiente (180@132,3 tem SNR=0,9, INDISCRIMINAVEL na
+tabela da seção 3; 181@200,6 e 179@100,8 não têm SNR calculável por falta de
+`W=12`). Um delta de pitch dominado por ruído pode ter o sinal errado por
+acaso, o que faria um par realmente "nominal" (sinais opostos) aparecer como
+"mesmo sinal" por erro de medição, não por geometria. O par
+**181@207,4/200,6 é exatamente o evento citado pela correção do usuário**
+(`00000181 t≈204`) — e é também o caso onde essa cautela mais se aplica: o
+canal roll é DEGRAU sólido (SNR=3,8), mas o pitch parceiro tem janela
+incompleta (9,3s) e delta instável entre W=3 (+2,91) e W=6 (+1,02) — uma
+queda de 65%, sinal de que a estimativa de pitch aqui não é confiável mesmo
+antes de discutir sinal.
 
-## Achado metodológico: a duplicação `(4,2.5)→(8,5)` domina todos os 18 veredictos RAMPA
+Também notável: o par 180@129,9/132,3 tinha sinais **opostos** na análise
+anterior contaminada por `gap=1,0` (achado da versão anterior deste
+documento) e passou a **mesmo sinal** nesta análise corrigida — o pitch não
+só encolheu de magnitude como trocou de sinal ao usar uma janela
+adequadamente assentada. Isso reforça que medições de pitch de baixo SNR não
+são confiáveis nem em magnitude nem em sinal.
 
-Conferi separadamente qual duplicação disparou cada RAMPA: **17 dos 18 são disparados só pela
-duplicação `(4,2.5)→(8,5)`; a duplicação `(8,5)→(16,10)` sozinha nunca dispara isoladamente** (só
-reforça em 1 caso, `00000183` roll t=375,6). Com `gap=1s`, o par `(4, 2.5)` deixa só 1,5s de janela
-"depois" — curto para um sinal cujo evento pode legitimamente levar 1-3s para assentar. Isso é
-consistente com o par mais estreito simplesmente **subamostrar a transição em si**, não com um
-verdadeiro degrau virando artefato de rampa.
+## 5. Poder do teste (resumo — detalhamento em `docs/PODER_DO_TESTE.md`)
 
-Para não jogar fora essa distinção, apliquei uma segunda leitura, **conservadora**: classificar
-usando só a duplicação `(8,5)→(16,10)` (ignorando a mais estreita), com o mesmo limiar de 60% —
-agora testando tanto crescimento quanto queda acima de 60% como sinal de instabilidade (um degrau
-genuíno deveria ficar estável nessa faixa; queda forte indica o sinal fazendo outra coisa numa
-escala mais longa, não um degrau assentando). Resultado: **DEGRAU=7 (os mesmos 7), RAMPA=2,
-AMBÍGUO=29.** A contagem de RAMPA cai de 18 para 2 — mas os 7 DEGRAU **não mudam**: nenhum evento
-que falhou no teste completo passa a ser DEGRAU na leitura conservadora. A leitura conservadora só
-reclassifica RAMPA→AMBÍGUO, nunca RAMPA→DEGRAU.
+Modelando o ruído ambiente com tempo de correlação `τ = 1/f_pico` (picos FFT
+mais baixos citados em `scripts/Validacao_2026.py`: roll 0,19Hz → τ=5,26s;
+pitch 0,13Hz → τ=7,69s), o menor degrau discriminável em `W=12s`, `k=3`
+(mesmo limiar de SNR usado acima) é **1,461° para roll** (abaixo do previsto
+2,12° — discriminável) e **2,612° para pitch** (acima do previsto 1,85° —
+**não discriminável, mesmo em princípio**). Isso explica por que os três
+eventos centrais de pitch são INDISCRIMINAVEL nesta análise: não é falta de
+sorte nestes eventos específicos, é que o teste, com este nível de ruído
+ambiente e esta correlação temporal, não tem poder suficiente para o degrau
+de pitch previsto em nenhuma largura de janela testada.
 
-## Os sete eventos centrais (docs/ACHADOS_AUDITORIA.md seção 5) sob as duas leituras
+## 6. Síntese — sete eventos centrais (seção 5, ACHADOS)
 
-| Evento | Papel na seção 5 | Classificação (regra completa) | Classificação (só dobra larga) |
-|---|---|---|---|
-| `00000178` roll t=284,1s | roll, erro 0% | AMBÍGUO | AMBÍGUO |
-| `00000181` roll t=207,4s | roll, erro 2% | **DEGRAU** | **DEGRAU** |
-| `00000180` roll t=180,4s | roll, erro −2% | AMBÍGUO | AMBÍGUO |
-| `00000180` roll t=129,9s | roll, erro 9% | AMBÍGUO | AMBÍGUO |
-| `00000178` pitch t=280,8s | pitch, erro −15% | AMBÍGUO | AMBÍGUO |
-| `00000180` pitch t=183,3s | pitch, erro +1% | RAMPA | AMBÍGUO |
-| `00000180` pitch t=132,3s | pitch, erro −6% | RAMPA | **RAMPA** |
+| Evento | Veredito de largura | SNR | Veredito de razão | Classificação final |
+|---|---|---|---|---|
+| roll 178@284,1 | **DEGRAU** (Δ estável 1,63→1,81→1,89; inclinações \|·\|<0,1°/s) | 3,5 | par com pitch@280,8: 0,161 (desvio -81,6% do nominal) | **DEGRAU confirmado estatisticamente.** Razão não é interpretável porque o parceiro pitch é INDISCRIMINAVEL (SNR 0,8) — o desvio grande na razão reflete ruído do pitch, não evidência contra o roll. |
+| pitch 178@280,8 | INDISCRIMINAVEL | 0,8 | ver acima (mesmo par) | **Sem poder estatístico.** Não é degrau nem rampa — o teste não discrimina neste SNR. Não serve como validação independente. |
+| roll 180@129,9 | AMBIGUO (Δ cai 32% de W6→W12; inclinação depois=-0,150°/s excede 0,1) | 3,3 | par com pitch@132,3: **mesmo sinal** → x/y implicado=0,361 (nominal 1,276) | **AMBIGUO em largura, e geometria implicada distante do pad nominal.** O mais fraco dos quatro eventos de roll centrais — mas o parceiro pitch tem SNR baixo (0,9), então "mesmo sinal" pode ser ruído de pitch, não quadrante real. |
+| pitch 180@132,3 | INDISCRIMINAVEL | 0,9 | ver acima (mesmo par) | **Sem poder estatístico.** |
+| roll 180@180,4 | AMBIGUO (Δ cai 81% de W6→W12; inclinação depois=+0,230°/s excede 0,1) | 3,7 | par com pitch@183,3: 1,646 (desvio +88,3% do nominal) | **AMBIGUO em largura, e razão distante do nominal.** Segundo evento mais fraco entre os quatro de roll. |
+| pitch 180@183,3 | INDISCRIMINAVEL | 1,0 | ver acima (mesmo par) | **Sem poder estatístico.** |
+| roll 181@207,4 | **DEGRAU** (Δ estável 2,07→1,98→2,10; inclinações \|·\|<0,1°/s) | 3,8 | par com pitch@200,6: **mesmo sinal** → x/y implicado=0,167 (nominal 1,276) — evento citado pelo usuário | **DEGRAU confirmado estatisticamente; geometria implicada muito distante do pad nominal.** O parceiro pitch tem janela incompleta (9,3s) e delta instável (queda de 65% entre W=3 e W=6) — "mesmo sinal" aqui é mais provável reflexo de instabilidade de medição do pitch de baixo SNR do que um pouso genuinamente fora do pad nominal. |
 
-**Conclusão sobre pitch, robusta às duas leituras:** nenhum dos três eventos de pitch citados como
-segunda validação independente é um DEGRAU confirmado. Um (t=132,3s) é RAMPA nas duas leituras — a
-mesma deriva em V que `docs/RASTREABILIDADE.md` seção 7 já tinha achado no evento de t=61,2-66,8s
-está presente aqui também. Os outros dois caem para AMBÍGUO na leitura conservadora, mas **em
-nenhuma leitura, sob nenhuma das duas variantes, algum dos três chega a DEGRAU.**
+**Resumo executivo**: dos quatro eventos de roll centrais, **2 são DEGRAU
+estatisticamente sólido** (178@284,1 e 181@207,4 — os mesmos dois que
+`results/tabela_validacao.csv` já usa como validação, com erros de 0% e -2%
+frente à previsão de 2,12°) e **2 são AMBIGUO** (129,9 e 180,4 — nem
+confirmados nem refutados como degrau pela largura de janela). **Nenhum é
+RAMPA.** Dos três eventos de pitch centrais, **todos os três são
+INDISCRIMINAVEL** — não por serem rampas disfarçadas, mas porque o teste,
+dado o ruído ambiente medido, não tem poder estatístico para o tamanho de
+degrau que a física prevê para pitch (seção 5 acima,
+`docs/PODER_DO_TESTE.md`). O teste de razão roll:pitch não corrobora nem
+refuta de forma limpa o pouso no pad nominal `(L/4,B/4)` em nenhum dos sete
+eventos — os desvios da razão nominal são grandes mesmo nos pares de sinal
+correto, e a metade dos pares de sinal igual envolve parceiros pitch de SNR
+baixo o suficiente para que o sinal medido não seja confiável.
 
-**Conclusão sobre roll, mais branda:** dos quatro eventos centrais de roll, só um (`00000181`
-t=207,4s) é DEGRAU confirmado nas duas leituras. Os outros três são AMBÍGUOS nas duas leituras —
-nenhum deles é RAMPA (diferente do pitch), mas nenhum é confirmado DEGRAU limpo também.
+## 7. Apêndice — reprodutibilidade
 
-## O que isto implica (sem alterar nada ainda)
+Os dois scripts abaixo rodaram nesta sessão em
+`/tmp/.../scratchpad/degrau_ou_rampa3.py` e `razao_test.py` (não fazem parte
+do repositório: esta fase está restrita a documentos de diagnóstico). Ao
+formalizar o item 2 do plano original (adicionar classificação como coluna
+de `results/tabela_validacao.csv`, pendente de aprovação), esta lógica deve
+ser promovida a um módulo versionado, com a tabela e o teste de razão
+gravados em arquivo por script — não transcritos à mão, conforme o
+invariante de `INVARIANTES.md`.
 
-- A predição estática de **pitch** (1,85°, seção 5.3 do documento-fonte) foi comparada contra três
-  eventos dos quais nenhum é um degrau confirmado — dois são explicitamente instáveis (rampa) sob
-  pelo menos uma leitura. O erro de "−15% a +1%" reportado até agora mede a diferença entre uma
-  predição de equilíbrio estático e um valor lido em cima de sinais que, em pelo menos 2 dos 3
-  casos, não estão em equilíbrio no instante medido.
-- A predição estática de **roll** tem uma base mais sólida (nenhum dos quatro eventos centrais é
-  RAMPA), mas só 1 de 4 é um DEGRAU inequívoco pelos dois critérios (variação de amplitude E
-  inclinação). Os outros três não reprovam no teste de rampa, mas também não passam limpos no
-  teste de inclinação/estabilidade — ficam em zona cinzenta.
-- Isso é consistente com `docs/ACHADOS_AUDITORIA.md` seção 13.2: o período de roll é "o único
-  observável dinâmico testado" com confiança — a predição estática de ângulo depende de identificar
-  corretamente um platô, e nem todo evento tabulado tem um platô limpo.
+<details>
+<summary>degrau_ou_rampa3.py — classificação por largura de janela</summary>
 
-## Pendências explícitas para a decisão do item 2
+```python
+GAP = 4.0
+WS = [3.0, 6.0, 12.0]
+SMOOTH = 25
+SIGMA_ROLL = 0.520
+SIGMA_PITCH = 0.769
 
-1. A regra literal (checar as duas duplicações) e a regra conservadora (só a duplicação larga)
-   discordam em 16 dos 18 vereditos RAMPA. Preciso de uma decisão: usar a regra literal como
-   pedido (mais eventos descartados) ou a conservadora (mais eventos ficam AMBÍGUO em vez de
-   excluídos)? Isso muda quantos eventos sobram como evidência nas figuras do item 2.
-2. Um caso (`00000181` pitch t=200,6s) tem `d(4,2.5)=+0,08` — quase zero — tornando o crescimento
-   percentual (+3055%) numericamente instável (divisão por um valor próximo de zero). Sinalizado,
-   não escondido: o veredito RAMPA nesse caso específico é frágil.
-3. Nenhuma alteração foi feita em `src/eventos.py`, `results/tabela_validacao.csv` ou nas figuras.
-   Aguardando aprovação para prosseguir ao item 2.
+def janela_disponivel(t, tc, gap=GAP, w_max=12.0):
+    w_antes = tc - gap - t[0]
+    w_depois = t[-1] - gap - tc
+    return max(0.0, min(w_antes, w_depois, w_max))
+
+def delta_e_inclinacoes(t, sig, tc, W, gap=GAP, smooth=SMOOTH):
+    s = uniform_filter1d(sig, smooth)
+    mb = (t >= tc - gap - W) & (t < tc - gap)
+    ma = (t > tc + gap) & (t <= tc + gap + W)
+    if mb.sum() < 3 or ma.sum() < 3:
+        return dict(delta=np.nan, slope_antes=np.nan, slope_depois=np.nan,
+                     n_antes=int(mb.sum()), n_depois=int(ma.sum()))
+    delta = float(np.median(s[ma]) - np.median(s[mb]))
+    slope_antes = float(np.polyfit(t[mb] - tc, sig[mb], 1)[0])
+    slope_depois = float(np.polyfit(t[ma] - tc, sig[ma], 1)[0])
+    return dict(delta=delta, slope_antes=slope_antes, slope_depois=slope_depois,
+                n_antes=int(mb.sum()), n_depois=int(ma.sum()))
+
+def classificar(por_w, sigma):
+    if 6.0 not in por_w or 12.0 not in por_w or np.isnan(por_w[6.0]["delta"]) or np.isnan(por_w[12.0]["delta"]):
+        return "SEM_JANELA_SUFICIENTE", None
+    d6, d12 = por_w[6.0]["delta"], por_w[12.0]["delta"]
+    snr = abs(d6) / sigma if sigma else np.nan
+    if snr < 3.0:
+        return "INDISCRIMINAVEL", snr
+    cresc = (abs(d12) - abs(d6)) / abs(d6) * 100 if abs(d6) > 1e-9 else np.inf
+    sl_a12, sl_d12 = por_w[12.0]["slope_antes"], por_w[12.0]["slope_depois"]
+    mesmo_sinal = (sl_a12 * sl_d12) > 0
+    rampa = (cresc > 60) and (abs(sl_a12) > 0.1) and (abs(sl_d12) > 0.1) and mesmo_sinal
+    variacao = (max(abs(d6), abs(d12)) - min(abs(d6), abs(d12))) / max(abs(d6), abs(d12)) * 100 if max(abs(d6),abs(d12))>1e-9 else 0.0
+    degrau = (variacao < 25) and (abs(sl_a12) < 0.1) and (abs(sl_d12) < 0.1)
+    if rampa: return "RAMPA", snr
+    if degrau: return "DEGRAU", snr
+    return "AMBIGUO", snr
+```
+
+Eventos por canal vêm de `detectar_degraus(t, sig)` (padrão de
+`src/eventos.py`, não modificado) rodado independentemente em roll e pitch de
+cada um dos 6 logs de `data/raw/`.
+</details>
+
+<details>
+<summary>razao_test.py — razão roll:pitch no maior W disponível</summary>
+
+```python
+GAP = 4.0
+SMOOTH = 25
+L, B = 1.27616, 1.000
+GM_T, GM_L = 1.96552, 2.87033
+RATIO_NOM = (L / 4 / GM_L) / (B / 4 / GM_T)  # 0.8739
+
+def melhor_delta(t, sig, tc, gap=GAP, smooth=SMOOTH):
+    w_disp = min(tc - gap - t[0], t[-1] - gap - tc, 12.0)
+    if w_disp < 1.0:
+        return np.nan, 0.0
+    s = uniform_filter1d(sig, smooth)
+    mb = (t >= tc - gap - w_disp) & (t < tc - gap)
+    ma = (t > tc + gap) & (t <= tc + gap + w_disp)
+    if mb.sum() < 3 or ma.sum() < 3:
+        return np.nan, w_disp
+    return float(np.median(s[ma]) - np.median(s[mb])), w_disp
+
+# roll e pitch pareados por proximidade temporal (mesma logica de
+# parear_eventos), cada canal medido no seu proprio tc com melhor_delta();
+# razao = abs(delta_pitch/delta_roll); mesmo sinal -> outro quadrante,
+# x/y implicado = razao * GM_L / GM_T
+```
+</details>

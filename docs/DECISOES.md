@@ -403,3 +403,63 @@ Só a simulação 6-GDL de `Overlay_SimVsExp.py`/`Validacao_2026.py` muda:
 `overlay_simvsexp_stdout.txt`, `validacao_2026_stdout.txt`, `metrics_summary.csv`, mais
 `tabela_validacao.csv` e `RESULTADOS.md`, que não existiam quando `baseline/` foi congelado).
 `baseline/` **não foi apagado nem sobrescrito**.
+
+## 2026-07-27 — Correção da metodologia degrau-vs-rampa: `gap=1,0` invalidado, refeito com `gap=4,0`/janelas simétricas
+
+**Esta é uma correção de método de diagnóstico, não uma mudança de física ou de pipeline.**
+`docs/DEGRAU_OU_RAMPA.md` (commit `de710b5`, item 1 da fase anterior) usava `gap=1,0s` e pares de
+janela assimétricos `(4, 2,5)`, `(8, 5)`, `(16, 10)`. O usuário apontou o erro: com período natural
+de roll de 0,604s, a acomodação a 5% leva de 1,9s (`ζ=0,15`) a 5,8s (`ζ=0,05`); o par `(4, 2,5)`
+deixa só 1,5s de dado depois do evento — menos que o pior caso de acomodação. Isso faz `|delta|`
+crescer da janela estreita para a larga **mesmo em cima de um degrau verdadeiro** (a janela
+estreita mede o transiente, não o nível assentado), o que fez 17 dos 18 veredictos RAMPA da versão
+anterior dispararem só por causa dessa janela curta — não por deriva real. **Nenhuma das duas
+leituras oferecidas no relatório anterior era válida.**
+
+### Metodologia nova
+
+`gap=4,0s` (exclui só a subida abrupta) com janelas **simétricas** `W=3, 6, 12s` dos dois lados do
+evento. Classificação com precedência: `SNR=|delta(W=6)|/σ_canal<3,0` → INDISCRIMINAVEL (o teste
+não tem poder estatístico, não é lido como rampa); senão RAMPA se `|delta|` cresce >60% de `W=6`
+para `W=12` E as duas inclinações em `W=12` superam 0,1°/s com o mesmo sinal; senão DEGRAU se
+`|delta|` varia <25% entre `W=6`/`W=12` E ambas inclinações <0,1°/s; senão AMBIGUO. Eventos cujo
+log não comporta `W=12` simétrico são `SEM_JANELA_SUFICIENTE`, reportados com o `W` máximo
+disponível, nunca extrapolados.
+
+### Resultado, 38 eventos (25 da tabela + os que a tabela não pareou)
+
+**Nenhum evento é RAMPA** sob a metodologia corrigida — confirma que a categoria RAMPA anterior era
+artefato de janela. 2/38 DEGRAU, 11/38 AMBIGUO, 13/38 INDISCRIMINAVEL, 12/38
+SEM_JANELA_SUFICIENTE. Dos 4 eventos de roll centrais (seção 5, ACHADOS): 2 DEGRAU (178@284,1,
+181@207,4 — os mesmos citados como validação, erro 0% e −2%), 2 AMBIGUO (180@129,9, 180@180,4). Dos
+3 eventos de pitch centrais: **todos os 3 são INDISCRIMINAVEL**, não RAMPA.
+
+### `docs/PODER_DO_TESTE.md` — por que pitch é indiscriminável
+
+Modelando o ruído ambiente com tempo de correlação `τ=1/f_pico` (picos FFT de
+`scripts/Validacao_2026.py`: roll 0,19Hz→τ=5,26s; pitch 0,13Hz→τ=7,69s),
+`SE(delta)=σ√(2τ/W)`. Em `W=12s`, `k=3` (mesmo limiar de SNR usado acima): menor degrau
+discriminável = 1,461° para roll (< previsto 2,12° — discriminável) e 2,612° para pitch (> previsto
+1,85° — **não discriminável em nenhuma largura testada, mesmo em princípio**). Conclusão: pitch não
+é indiscriminável por azar destes eventos específicos — é indiscriminável por construção, dado o
+nível de ruído ambiente medido (`σ_pitch=0,769°`, 48% maior que roll), a correlação temporal mais
+longa (`τ_pitch=7,69s`) e a amplitude prevista menor (1,85° vs 2,12°).
+
+### Teste de razão roll:pitch (`|pitch/roll|` vs. nominal 0,874)
+
+Independente de janela. Nenhum dos pares de sinal "nominal" (opostos) reproduz 0,874 com
+proximidade (desvios de +1,5% a −93%). 4 dos 13 pares medidos têm sinais **iguais** (outro
+quadrante de pouso, ou delta de pitch de baixo SNR com sinal não confiável — 3 dos 4 têm parceiro
+pitch de SNR baixo/janela insuficiente). O par `181@207,4/200,6` (citado explicitamente pelo
+usuário, `t≈204`) é um desses — roll é DEGRAU sólido (SNR 3,8), mas o pitch parceiro tem janela
+incompleta (9,3s) e delta instável (queda de 65% entre `W=3` e `W=6`), então a razão medida não é
+lida como prova de outro quadrante de pouso.
+
+### Escopo desta fase
+
+Só `docs/DEGRAU_OU_RAMPA.md` (reescrito por completo) e `docs/PODER_DO_TESTE.md` (novo) foram
+alterados. `src/eventos.py`, `results/tabela_validacao.csv` e as figuras **não foram tocados**. Os
+dois scripts de apoio (`degrau_ou_rampa3.py`, `razao_test.py`) rodaram em scratchpad fora do
+repositório — não versionados nesta fase; ao formalizar a próxima fase (adicionar a classificação
+como coluna da tabela, pendente de aprovação explícita do usuário), essa lógica deve ser promovida
+a um módulo versionado com saída gravada em arquivo, não transcrita à mão.
