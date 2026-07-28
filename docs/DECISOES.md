@@ -513,3 +513,143 @@ canais, não só pitch). Ambos ficam para decisão do usuário.
 `docs/PODER_DO_TESTE.md` (revisão 2) foram alterados. `src/eventos.py`,
 `results/tabela_validacao.csv`, os 6 scripts pendentes, as figuras e o README **não foram
 tocados** — itens 2-7 aguardam decisão do usuário sobre a mudança de veredito do item 1.
+
+## 2026-07-28 — Retomada dos itens 2-7: pitch deixa de validar, vira medida; janela de amplitude por canal; SE(delta) substitui sigma bruto
+
+**Decisão do usuário sobre o item 1 anterior.** O `τ` medido está correto e muda o piso teórico de
+discriminação, mas não muda a conclusão prática: o sinal medido de pitch nos três eventos centrais
+é 0,68° em `W=6s` e 0,40° em `W=12s`, contra 1,85° previsto — pitch encolheu 77% ao sair da janela
+transiente (contra 12% do roll). Pitch deixa de validar o modelo e passa a ser lido como **medida**
+do offset longitudinal do pouso — o `x=L/4` usado até aqui era ele mesmo ajustado contra pitch
+medido em janela contaminada, sem proveniência independente.
+
+### Item 0 — teste de assimetria de contaminação (`docs/JANELAS_POR_CANAL.md`)
+
+A contaminação de `W=12s` por deriva (seção 8, ACHADOS) foi estabelecida para roll a partir de UM
+evento (translação lateral/abatimento). Testado se isso generaliza para pitch: correlação de
+Pearson entre `delta(W=12s)` e (excursão de yaw, velocidade GPS) na mesma janela, nos dois canais,
+`n=18` (roll) / `n=20` (pitch) eventos. **Nenhuma das oito correlações é significativa** (maior
+`|r|=0,32`, `p=0,165`). Seguindo a regra estabelecida (`docs/DECISOES.md`, 2026-07-27 — "se pitch
+não correlacionar, passa a usar W=12, roll continua em W=6"): pitch passa a `W=12s`, roll continua
+em `W=6s` — este último por causa da evidência de evento único já registrada, não por este teste
+(que não mostrou significância para nenhum dos dois canais nesta definição de janela). Registrado
+explicitamente para não implicar uma assimetria mais forte do que os dados sustentam.
+
+### Item 1 — SNR revisado com `SE(delta)` (`docs/DEGRAU_OU_RAMPA.md` seção 7)
+
+`SNR=|delta(W=6)|/σ` trocado por `SNR=|delta(W=6)|/SE(delta)`, `SE(delta)=σ√(2τ/W)` com `τ_e`
+(`docs/TAU_EMPIRICO.md`). Como `SE(delta)` só depende de `(canal,W)`, a troca equivale a um fator
+fixo por canal: **1,076× para roll, 1,011× para pitch** (o `τ` medido é menor que `W=6s`, então
+`SE(delta)<σ`, e o SNR novo é sistematicamente maior, não menor). Recalculado evento a evento nos
+26 eventos classificáveis: **0/26 vereditos mudaram**. Quatro eventos ficam a ≤10% do limiar 3,0
+(não três, como uma estimativa inicial sugeriu — verificado um a um: 183 roll 448,3 a 0,6%, 178
+pitch 316,8 a 2,5%, 183 pitch 403,2 a 7,7%, 183 roll 702,6 a 9,6%), nenhum cruza o limiar.
+
+### Item 2 — `src/eventos.py`: duas janelas explícitas, mais uma correção de viés de seleção
+
+Reescrito com `medir_amplitude` (janela de amplitude, `W_AMPLITUDE={"roll":6.0,"pitch":12.0}`),
+`medir_discriminacao` (sempre `W=6/12`, os dois canais), `classificar_evento` (`SE(delta)`,
+seção acima) e `detectar_degraus` (assinatura agora exige `canal`).
+
+**Erro cometido e corrigido nesta mesma sessão, antes de qualquer número ser reportado.** A
+primeira versão de `detectar_degraus` pontuava candidatos usando a PRÓPRIA janela de amplitude do
+canal (`gap=4s`, `W=6/12s`) — a mesma janela depois usada para reportar o delta. Isso é uma busca
+gulosa por `tc` que MAXIMIZA `|delta|` dentro de uma janela larga, o que tende a "cavar" o próprio
+ruído/oscilação pós-degrau para inflar a amplitude reportada, em vez de localizar o início real da
+transição — um viés de seleção clássico (otimizar e reportar com a mesma métrica). Descoberto ao
+regenerar `results/tabela_validacao.csv` e comparar contra `docs/DEGRAU_OU_RAMPA.md` (que já usava
+detecção e medição em janelas diferentes): a média dos quatro eventos centrais de roll saiu **2,087°
+± 0,114°** (viés de seleção) em vez dos **1,865° ± 0,100°** já publicados — mudando a leitura de
+"superestimativa sistemática de 12%" para "~1,5%", sem nenhum dado novo, só por onde o detector
+escolhia medir. Corrigido: `detectar_degraus` agora **localiza** o candidato numa janela fixa e
+independente (`_delta_localizacao`, `gap=1s`/`pre=8s`/`post=5s` — os parâmetros originais deste
+detector, anteriores a `docs/JANELAS_POR_CANAL.md`) e só então **remede** o delta na janela de
+amplitude oficial do canal, via `medir_amplitude`. Confirmado após a correção: os quatro eventos
+centrais de roll voltam a 284,1/207,4/180,4/129,9s com delta 1,81/1,98/−1,94/1,73° — idêntico a
+`docs/DEGRAU_OU_RAMPA.md`. Lição: nunca usar a mesma janela para decidir "onde" e para medir
+"quanto" — mesmo quando as duas parecem a mesma escolha natural.
+
+### Item 3 — `results/tabela_validacao.csv` regenerado
+
+36 colunas, 22 eventos (antes: 19 colunas, 25 eventos — a queda em número de eventos é esperada:
+a janela de amplitude de pitch (`W=12s`) exige mais margem do log, e a correção de viés de seleção
+acima elimina candidatos espúrios). Novas colunas: `t_roll`/`t_pitch` (em vez de um único `t_boot`
+pareado — RASTREABILIDADE §7), `roll_incerteza_deg`/`pitch_incerteza_deg` (`SE(delta)`),
+`roll_snr`/`pitch_snr`, `roll_classificacao`/`pitch_classificacao`
+(DEGRAU/RAMPA/AMBIGUO/INDISCRIMINAVEL/SEM_JANELA_SUFICIENTE), `*_amp_w3/w6/w12_deg` e
+`*_dispersao_deg` (diagnóstico, não a amplitude oficial), `y_implicado_m`/`x_implicado_m` com
+incerteza propagada (`offset_implicado_incerteza`, derivada de 1ª ordem de `SE(delta)`) e razão ao
+nominal, `classificacao_offset` (renomeado de `classificacao`, CONFIRMA/ANOMALO/NAO_CLASSIFICADO,
+baseado só em roll agora). `scripts/fig_6_1/6_3/6_4.py` e `gerar_resultados_md.py` atualizados para
+os novos nomes de coluna; `fig_6_4_ensemble.py` passou a excluir explicitamente `roll_classificacao
+== "RAMPA"` da evidência (nenhum evento é RAMPA hoje, mas o filtro agora é estrutural, não
+incidental — critério de aceitação §13.5).
+
+### Item 4 — termo de massa nos 6 scripts pendentes
+
+`massa_pousada(t)` (ou equivalente) adicionada a `Analise_de_sensibilidade.py`,
+`Analise_Sensibilidade_2.0.py`, `Animation.py`, `Cenarios_Metodos_Tipos.py`,
+`Comparação_de_métodos.py`, `Simulação_completa.py` — mesmo padrão de
+`scripts/Overlay_SimVsExp.py` (2026-07-27). `Animation.py` precisou de assinatura nova
+(`get_restoring_forces(eta, t)`, antes só `(eta)`, sem acesso a `t`). `Analise_Sensibilidade_2.0.py`
+não tem `SPIKE_DURATION`/`LIFTOFF_DURATION` (empuxo de decolagem é um degrau, não uma rampa) —
+massa pousada cai a zero em `TAKEOFF_START` diretamente, não numa janela de liftoff separada,
+registrado no docstring da função. Equilíbrio analítico antes/depois (razão de massa
+`(m_usv+m_HUAUV)/m_usv=31,987/21,987=1,4548`, idêntica nos 6 porque a correção é a mesma fórmula):
+
+| script | roll eq. antes→depois | pitch eq. antes→depois |
+|---|---|---|
+| Analise_de_sensibilidade.py, Animation.py, Comparação_de_métodos.py, Simulação_completa.py (`GM_T=0,65`,`GM_L=2,67`,lever 0,05/0,1) | +2,005°→+1,378° | +0,976°→+0,671° |
+| Analise_Sensibilidade_2.0.py, Cenarios_Metodos_Tipos.py (`GM_T=0,603`,`GM_L=2,65`,lever 0,3/0,4) | ±13,078°→±8,948° | ±3,937°→±2,705° |
+
+Todos os 6 rodados como smoke-test após a correção (sem erro; `Animation.py` verificado por probe
+parcial — a renderização de vídeo é lenta por natureza, não relacionada à correção). `GM_T`/`GM_L`
+continuam digitados nos 6 — sem `KG` validado para `m_usv=21,987 kg`, pendência inalterada
+(ACHADOS §13.4).
+
+### Item 5 — `docs/ERRATA.md`
+
+Fator composto de rigidez, configuração da dissertação: **5,143× para roll** (`GM_T`), **1,711×
+para pitch** (`GM_L`) — fatores DIFERENTES, porque `GM_T` estava muito mais errado que `GM_L` na
+dissertação (ACHADOS §4: erro de `I_wp` por ~3,5×, afeta os dois eixos de forma desigual). Aplicado
+ao pico transiente publicado por `scripts/Analise_Sensibilidade_2.0.py` **na versão anterior a
+esta fase** (`git show <commit>:...`, mesma assinatura de parâmetros "defesa" da dissertação):
+roll 12,389°→2,409° corrigido; pitch 3,937°→2,301° corrigido. Duas ressalvas registradas
+explicitamente: (a) sem o PDF da dissertação, a "confirmação contra a Figura 42" pedida em ACHADOS
+§13.3 continua pendente — usado o script congelado como melhor proxy disponível; (b) o fator
+estático aplicado a um pico dinâmico é uma aproximação (rigidez maior também muda a frequência
+natural, não só a amplitude de equilíbrio).
+
+### Item 6 — README seção 1 reescrita
+
+VALIDADO (hidrostática, período 4%, roll 1,865°±0,100° vs 2,12° previsto — superestimativa
+sistemática de 12,0%, equivalente a `GM_T` efetivo de 2,2345m contra 1,9655m geométricos, com a
+cota `s` como hipótese candidata não confirmada); MEDIDO não validado (offset `x`: 6,88-11,86cm
+conforme a janela, contra 31,90cm assumidos — `x=L/4` excluído a ~2,7σ da medida em `W=12s`);
+NÃO VALIDADO (amortecimento, Coriolis, acoplamento, efeito de solo, heave, surge, sway, yaw, e
+resposta estática de pitch). Toda alegação de erro "0% a 9%" removida da seção 1 e das seções 6-7
+(que citavam os mesmos números como se ainda fossem a validação central) — substituída pela leitura
+acima, com nota explícita de que a comparação antiga usava a janela transiente já invalidada.
+
+### Item 7 — figuras, `RESULTADOS.md`, `baseline_v4/`
+
+`results/RESULTADOS.md` reescrito: seção de eventos centrais separa roll (VALIDADO, tabela com
+`SE(delta)` e classificação por evento) de pitch (MEDIDO, tabela com as duas larguras candidatas e
+`x_implicado` com incerteza, medido diretamente nos instantes historicamente citados — a
+correspondência automática por `t_pitch` mais próximo deixou de ser confiável para estes três
+eventos específicos, dado que a detecção de pitch agora usa margem de 16s e o SNR é baixo). Oito
+figuras regeneradas sem erro. `baseline_v4/` criado (`environment.txt`, `overlay_simvsexp_stdout.txt`,
+`validacao_2026_stdout.txt`, `metrics_summary.csv`, `tabela_validacao.csv`, `RESULTADOS.md`).
+Diferença de `stdout` de `Overlay_SimVsExp.py`/`metrics_summary.csv` contra `baseline_v2/`: só o
+instante de pouso detectado (66,8s→66,9s) e o degrau lido (+3,23°→+3,04°) — efeito da correção de
+viés de seleção do item 2 (`detect_event` chama o mesmo `detectar_degraus`), não de física nova.
+`Validacao_2026.py` stdout **byte-idêntico** a `baseline_v2/` (não depende de `eventos.py`).
+`baseline/`, `baseline_v1/`, `baseline_v2/` não foram apagados nem sobrescritos.
+
+### Escopo desta fase
+
+Todos os arquivos autorizados (`src/eventos.py`, `scripts/gerar_tabela_validacao.py`, os 6 scripts
+pendentes, `scripts/Overlay_SimVsExp.py` — só a assinatura de `detect_event`, `README.md`,
+`results/*`, `baseline_v4/`, `docs/JANELAS_POR_CANAL.md`, `docs/ERRATA.md`,
+`docs/DEGRAU_OU_RAMPA.md`) foram alterados. `src/hydro.py` e `src/predicao.py` não foram tocados.
+`data/raw/` não foi tocado. Nenhum push executado.

@@ -37,11 +37,18 @@ def get_coriolis_matrix(nu, MA, params):
     CRB = np.array([[0,0,0,m*w,-m*v,0],[0,0,0,-m*w,0,m*u],[0,0,0,m*v,-m*u,0],[-m*w,m*w,-m*v,0,Izz*r,-Iyy*q],[m*v,0,m*u,-Izz*r,0,Ixx*p],[0,-m*u,0,Iyy*q,-Ixx*p,0]])
     CA = np.array([[0,0,0,Z_wdot*w,-Y_vdot*v,0],[0,0,0,-Z_wdot*w,0,X_udot*u],[0,0,0,Y_vdot*v,-X_udot*u,0],[-Z_wdot*w,Z_wdot*w,-Y_vdot*v,0,N_rdot*r,-M_qdot*q],[Y_vdot*v,0,X_udot*u,-N_rdot*r,0,K_pdot*p],[0,-X_udot*u,0,M_qdot*q,-K_pdot*p,0]])
     return CRB + CA
-def get_restoring_forces(eta, params):
+def massa_pousada(t):
+    """m_HUAUV enquanto pousado, 0 antes do contato — corrige
+    docs/ACHADOS_AUDITORIA.md seção 12.1/13.4 (docs/DECISOES.md,
+    2026-07-28): a rigidez restauradora usava m_usv sozinho."""
+    land_end = LAND_START+LAND_DURATION; spike_end = TAKEOFF_START+SPIKE_DURATION; liftoff_end = spike_end+LIFTOFF_DURATION
+    return m_HUAUV if land_end <= t < liftoff_end else 0.0
+def get_restoring_forces(eta, params, t):
     phi, theta, z = eta[3], eta[4], eta[2]; g_vec = np.zeros(6)
     g_vec[2] = params['rho_water']*params['g']*params['A_wp']*z
-    g_vec[3] = params['GM_T']*params['m_usv']*params['g']*np.sin(phi)
-    g_vec[4] = params['GM_L']*params['m_usv']*params['g']*np.sin(theta)
+    m_total = params['m_usv'] + massa_pousada(t)
+    g_vec[3] = params['GM_T']*m_total*params['g']*np.sin(phi)
+    g_vec[4] = params['GM_L']*m_total*params['g']*np.sin(theta)
     return g_vec
 def get_huauv_forces(t, s_usv, params):
     z_deck = s_usv[2]; F_static, thrust = 0.0, 0.0
@@ -63,7 +70,7 @@ def usv_dynamics(t, s, M_inv, MA, D_coeffs, params):
     eta, nu = s[:6], s[6:]; C = get_coriolis_matrix(nu, MA, params)
     X_uu, Y_vv, Z_w, Z_ww, K_p, K_pp, M_q, M_qq, N_rr, Z_q = D_coeffs
     D = np.zeros((6,6)); D[0,0]=X_uu*abs(nu[0]); D[1,1]=Y_vv*abs(nu[1]); D[2,2]=Z_w+Z_ww*abs(nu[2]); D[3,3]=K_p+K_pp*abs(nu[3]); D[4,4]=M_q+M_qq*abs(nu[4]); D[5,5]=N_rr*abs(nu[5]); D[2,4]=Z_q; D[4,2]=Z_q
-    g_eta = get_restoring_forces(eta, params); F_HUAUV_z = get_huauv_forces(t, s, params)
+    g_eta = get_restoring_forces(eta, params, t); F_HUAUV_z = get_huauv_forces(t, s, params)
     tau_HUAUV = np.zeros(6); tau_HUAUV[2]=F_HUAUV_z; tau_HUAUV[3]=params['r_pad'][1]*F_HUAUV_z; tau_HUAUV[4]=-params['r_pad'][0]*F_HUAUV_z
     nu_dot = M_inv @ (tau_HUAUV - C @ nu - D @ nu - g_eta)
     phi, theta, psi = eta[3:6]; c_phi,s_phi=np.cos(phi),np.sin(phi); c_theta,s_theta=np.cos(theta),np.sin(theta); c_psi,s_psi=np.cos(psi),np.sin(psi)

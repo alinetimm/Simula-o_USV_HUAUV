@@ -6,26 +6,49 @@ Este repositório simula um USV de superfície (WhiteBoat, casco único) sob a p
 de um HUAUV pousando em um ponto excêntrico do convés, e compara a resposta de atitude prevista
 com ensaios reais.
 
-**Resultado central: predição estática, não a simulação 6-GDL de um evento isolado.** A partir só
-da geometria do casco (comprimento, separação e diâmetro dos flutuadores), da massa e do centro de
-gravidade do veículo, e da posição nominal do pad de pouso (`x=L/4`, `y=B/4`), `src/predicao.py`
-**prevê** — sem nenhum parâmetro ajustado ao ensaio — um degrau estático de **roll = 2,12°** e
-**pitch = 1,85°**. Comparado a `data/raw/*.BIN` (`results/tabela_validacao.csv`,
-`results/RESULTADOS.md`), essa predição única bate dentro de **0% a 9% em quatro eventos de roll**
-e **−15% a +1% em três eventos de pitch** (`docs/ACHADOS_AUDITORIA.md` seção 5). Nenhum desses
-sete eventos é o de `data/raw/00000180.BIN` em t=66,8s — esse é um dos **dois eventos anômalos**
-do inventário (excentricidade implícita 56% acima do nominal) e aparece só na seção 7
-(Limitações), não como evidência de validação.
+**Validado:**
+
+- **Hidrostática derivada da geometria** — calado, `A_wp`, `I_wp`, `GM_T=1,966m`, `GM_L=2,870m`,
+  a partir só do desenho técnico do casco e da massa/CG do CAD, sem nenhum ajuste a dado de ensaio
+  (`src/hydro.py`, `docs/ACHADOS_AUDITORIA.md` seção 3).
+- **Período natural de roll** — `0,604s` previsto contra `0,580s` medido, **4% de erro**
+  (`docs/ACHADOS_AUDITORIA.md` seção 5.1). Não depende do amortecimento nem de acoplamento entre
+  graus de liberdade.
+- **Resposta estática de roll** — `2,12°` previsto (`src/predicao.py`, offset nominal `y=B/4`)
+  contra **`1,86° ± 0,10°` medido em quatro eventos** (`docs/DEGRAU_OU_RAMPA.md`, janela de
+  amplitude de roll `gap=4s`/`W=6s` — a única janela sem contaminação de deriva estabelecida para
+  este canal, `docs/JANELAS_POR_CANAL.md`), uma **superestimativa sistemática de ~12%**. Isso
+  equivale a um `GM_T` efetivo de **~2,23m** contra os `1,966m` geométricos — uma diferença que a
+  cota de separação dos flutuadores (`s=601mm`, `[DESENHO]`) sozinha explicaria com um desvio de
+  ~6,5% (`s≈640mm`; `docs/ACHADOS_AUDITORIA.md` seção 3 já registra que `s=580mm` em vez de
+  `601mm` move `GM_T` para `1,832m` — a mesma sensibilidade, na direção oposta). Isto é uma
+  hipótese candidata para o desvio de 12%, não uma confirmação — não há medição direta de `s` além
+  da cota do desenho.
+
+**Medido, não validado:**
+
+- **Offset longitudinal do ponto de pouso (`x`)** — entre **~6,8cm** (janela `W=12s`) e **~11,8cm**
+  (janela `W=6s`), contra **31,9cm** (`x=L/4`) assumidos até aqui (`docs/DEGRAU_OU_RAMPA.md`,
+  `docs/DECISOES.md`, 2026-07-28). A diferença entre janelas é o próprio ponto: o sinal de pitch
+  nos eventos centrais é pequeno demais frente ao ruído ambiente (`docs/PODER_DO_TESTE.md`) para
+  produzir uma medida estável — o `x=L/4` usado até esta fase para toda a predição de pitch **foi
+  ele mesmo ajustado contra pitch medido numa janela contaminada por transiente** (a mesma falha
+  metodológica que motivou `docs/DEGRAU_OU_RAMPA.md`), então não tem proveniência independente do
+  próprio dado que deveria confirmar. `x=L/4` está excluído a **~2,7σ** da medida em `W=12s`. Por
+  isso pitch deixou de ser lido como validação do modelo e passou a ser lido como **medida** desse
+  offset — com a ressalva explícita de que a medida em si depende da janela.
+
+**Não validado:** amortecimento (`D_coeffs` — não há decaimento livre limpo nos dados,
+`docs/ACHADOS_AUDITORIA.md` seção 8), Coriolis, acoplamento entre graus de liberdade, efeito de
+solo, heave, surge, sway, yaw, e **a resposta estática de pitch** (motivo acima).
 
 Isto substitui a fase em que `GM_T` era um número digitado cujo próprio commit de introdução
 admitia ter sido "corrigido pelo ensaio" (`docs/CIRCULARIDADE.md`) — o degrau de roll era usado
 tanto para **calibrar** o parâmetro quanto para **validar** o modelo. Agora a lógica se inverte:
 **o degrau de roll medido serve para inferir a excentricidade real do pouso em cada evento**
-(`offset_implicado`, `razao_offset_B4` em `results/tabela_validacao.csv`) — ele não é mais
-evidência que valida `GM_T`, porque `GM_T` não depende mais dele. O único parâmetro do modelo
-6-GDL que continua sendo ajustado (não medido, não derivado de geometria) é o **amortecimento**
-(`D_coeffs`) — não há decaimento livre limpo nos dados para identificá-lo
-(`docs/ACHADOS_AUDITORIA.md` seção 8).
+(`y_implicado_m`, `razao_y_B4` em `results/tabela_validacao.csv`) — ele não é mais evidência que
+valida `GM_T`, porque `GM_T` não depende mais dele. O amortecimento (`D_coeffs`) continua sendo o
+único parâmetro do modelo 6-GDL sem proveniência física — não medido, não derivado de geometria.
 
 **Correção de física aplicada em 2026-07-27, depois da predição estática já estar validada:** o
 termo restaurador de `scripts/Overlay_SimVsExp.py`/`scripts/Validacao_2026.py` (a simulação 6-GDL
@@ -133,7 +156,7 @@ por que só esses dois).
 | Degrau de roll/pitch previsto | `sin(φ)=m_HUAUV·y/((m_usv+m_HUAUV)·GM_T)` (idem pitch com `GM_L`,`x`) | `src/predicao.py:degrau_roll/degrau_pitch()` |
 | Período de roll previsto | `T=2π√(I_xx·1,1/(ρ·g·V·GM_T))` | `src/predicao.py:periodo_roll()` |
 | Instante de evento | Degrau sustentado: `|mediana(pós)−mediana(pré)|` máximo, **agora retornando todos os eventos ≥1,0°** separados por ≥25s (não mais só o de maior amplitude) | `src/eventos.py:detectar_degraus()` — corrige o viés de `detect_event` documentado em `docs/DECISOES.md` |
-| Offset implicado | Inversão da fórmula de degrau: que excentricidade explicaria o degrau medido? | `scripts/gerar_tabela_validacao.py:offset_implicado()` |
+| Offset implicado (`y`, roll; `x`, pitch) | Inversão da fórmula de degrau: que excentricidade explicaria o degrau medido, com incerteza propagada de `SE(delta)` | `scripts/gerar_tabela_validacao.py:offset_implicado()`/`offset_implicado_incerteza()` |
 
 **Arquivos de saída** (correção da violação registrada em `INVARIANTES.md`/fase anterior):
 `results/metrics_overlay.csv` (métricas do evento único de `Overlay_SimVsExp.py`, gravado por
@@ -159,8 +182,9 @@ numérica, ver `docs/DECISOES.md`).
   nessas corridas específicas, toque parcial com repique, ou evento que não é um pouso do HUAUV.
   **O evento principal usado pelo relatório de `Overlay_SimVsExp.py` (00000180, t=66,8s) é um
   destes dois anômalos** — o próprio documento-fonte nota que ele "erra a predição em 52%" olhando
-  só para esse evento isoladamente; os quatro eventos que confirmam o modelo dentro de 0-9% são
-  outros, listados em `results/tabela_validacao.csv`/`RESULTADOS.md`.
+  só para esse evento isoladamente; os quatro eventos de roll citados na seção 1 (média
+  `1,86°±0,10°` contra `2,12°` previsto) são outros, listados em
+  `results/tabela_validacao.csv`/`RESULTADOS.md`.
 - **`00000182.BIN` sem nenhum evento detectado** — item aberto, não investigado se é log
   degradado/curto ou se não houve pouso nele. Não bloqueia os critérios de aceitação, que não
   dependem desse log.
@@ -169,11 +193,13 @@ numérica, ver `docs/DECISOES.md`).
   para a maioria dos 25 eventos, inclusive o principal — não há decaimento livre limpo nos dados
   (seção 8 do documento-fonte). O número de período validado (0,604s previsto vs. 0,580s medido,
   4%) é uma referência única, não reproduzida pelo estimador em lote.
-- **Agregado dos 25 eventos automáticos é ruidoso** — mediana de erro de roll −8,6% mas faixa até
-  +1950% (por causa do evento de +43,47°); erro de pitch com mediana +34,6%. Os erros de 0-9%
-  citados na seção 1 são dos quatro/três eventos centrais citados explicitamente em
-  `docs/ACHADOS_AUDITORIA.md` seção 5, não do agregado — ver `results/RESULTADOS.md` para a
-  distinção explícita.
+- **Agregado dos eventos automáticos é ruidoso** — inclui o evento de +43,47° (recolhimento do
+  barco, não pouso) e vários eventos `INDISCRIMINAVEL`/`AMBIGUO`/`SEM_JANELA_SUFICIENTE`
+  (`docs/DEGRAU_OU_RAMPA.md`). Os números citados na seção 1 (roll `1,86°±0,10°` em quatro eventos)
+  são dos eventos centrais citados explicitamente em `docs/ACHADOS_AUDITORIA.md` seção 5, medidos
+  na janela de amplitude sem contaminação (`docs/JANELAS_POR_CANAL.md`), não uma média do agregado
+  — ver `results/RESULTADOS.md` e `results/tabela_validacao.csv` (colunas `roll_classificacao`/
+  `pitch_classificacao`) para a distinção explícita.
 - **Pitch, heave, surge/sway/yaw, decolagem:** mesmas limitações da fase anterior (BARO inadequado
   para heave, sem perturbação medida fora de roll/pitch, decolagem não sincronizada no log
   principal) — ver `docs/AUDITORIA_ENTRADA.md`.

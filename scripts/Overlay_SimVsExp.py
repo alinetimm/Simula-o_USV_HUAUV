@@ -214,8 +214,7 @@ def usv_dynamics(t, s, M_inv, M, D_coeffs, params):
 # ══════════════════════════════════════════════════════════════════
 # DETECÇÃO DE EVENTO E MEDIÇÃO DE DEGRAU (núcleo da v2)
 # ══════════════════════════════════════════════════════════════════
-def detect_event(t, sig, search=None, pre=8.0, post=5.0, gap=1.0, smooth=25,
-                 min_amp=1.0, min_sep=25.0):
+def detect_event(t, sig, canal, search=None, min_amp=1.0, min_sep=25.0):
     """Detecta o instante de um DEGRAU SUSTENTADO no sinal (ex.: o jogo do
     casco quando o HUAUV pousa em offset lateral). Substitui a leitura manual
     de T_LAND_BOOT.
@@ -235,9 +234,10 @@ def detect_event(t, sig, search=None, pre=8.0, post=5.0, gap=1.0, smooth=25,
     Parameters
     ----------
     t, sig : arrays em tempo de boot.
+    canal : "roll" ou "pitch" — decide a janela de amplitude usada para
+        pontuar candidatos (docs/JANELAS_POR_CANAL.md; gap e W não são mais
+        parâmetros livres aqui, ver `src/eventos.py`).
     search : (lo, hi) p/ restringir a busca; None = log inteiro.
-    pre, post, gap : larguras das janelas e folga, em segundos.
-    smooth : tamanho da média móvel de pré-suavização (amostras).
     min_amp : amplitude mínima do degrau [mesma unidade de sig] (default 1.0).
     min_sep : separação temporal mínima entre eventos distintos [s] (default 25.0).
 
@@ -245,11 +245,10 @@ def detect_event(t, sig, search=None, pre=8.0, post=5.0, gap=1.0, smooth=25,
     -------
     (t_event, delta_detectado) — o primeiro evento cronologicamente.
     """
-    eventos = detectar_degraus(t, sig, min_amp=min_amp, min_sep=min_sep,
-                               pre=pre, post=post, gap=gap, smooth=smooth,
+    eventos = detectar_degraus(t, sig, canal, min_amp=min_amp, min_sep=min_sep,
                                search=search)
     if not eventos:
-        raise RuntimeError("detect_event: nenhum candidato válido (ajuste search/pre/post/min_amp).")
+        raise RuntimeError("detect_event: nenhum candidato válido (ajuste search/min_amp).")
     return eventos[0]
 
 def measure_step(t, sig, te, baseline, fast, drift):
@@ -301,7 +300,7 @@ def load_experimental(log_path):
 
     # --- 1) instante de pouso: auto ou override ---
     if T_LAND_BOOT is None:
-        t_land, det = detect_event(tb, att[:, 1], search=EVENT_SEARCH)
+        t_land, det = detect_event(tb, att[:, 1], "roll", search=EVENT_SEARCH)
         src = f"auto (Δroll_det={det:+.2f}°)"
     else:
         t_land, src = float(T_LAND_BOOT), "override manual"

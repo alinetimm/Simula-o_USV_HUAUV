@@ -65,7 +65,7 @@ def main():
     logs_cache = {}
     for i, r in enumerate(rows):
         ax = axes[i]
-        logname, te = r["log"], float(r["t_boot"])
+        logname, te = r["log"], float(r["t_roll"])
         if logname not in logs_cache:
             logs_cache[logname] = ler_roll(logname)
         att = logs_cache[logname]
@@ -84,7 +84,7 @@ def main():
         ax.axvspan(*fw, color="green", alpha=0.1)
         ax.axhline(0, color="k", lw=0.3, alpha=0.4)
         ax.set_xlim(ov.LAND_START - 5, ov.LAND_START + 12)
-        ax.set_title(f"{logname[:8]} t={te:.0f}s ({r['classificacao']})", fontsize=8)
+        ax.set_title(f"{logname[:8]} t={te:.0f}s ({r['roll_classificacao']})", fontsize=8)
         ax.grid(True, ls=":", alpha=0.4)
         if i == 0:
             ax.legend(fontsize=6)

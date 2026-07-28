@@ -6,13 +6,45 @@ Roda o detector multi-evento (`src/eventos.py`) nos seis logs de
 (offset nominal L/4, B/4 — mesmo cenário "Diagonal Anterior" de
 `scripts/Overlay_SimVsExp.py`) e grava uma linha por evento em
 `results/tabela_validacao.csv`. Nenhum número é digitado — tudo vem da
-leitura dos `.BIN` e das fórmulas de `src/hydro.py`/`src/predicao.py`.
+leitura dos `.BIN` e das fórmulas de `src/hydro.py`/`src/predicao.py`/
+`src/eventos.py`.
 
-Classificação de cada evento (heurística, documentada aqui — não uma
-verdade-terreno confirmada visualmente, ver docs/ACHADOS_AUDITORIA.md item 10):
-  CONFIRMA        : razão |offset_implicado|/(B/4) dentro de [0.7, 1.3]
+REESCRITO 2026-07-28 (docs/DECISOES.md): duas mudanças de fundo, não só de
+colunas.
+
+1. **Amplitude por canal, não simétrica.** `roll_medido_deg` vem da JANELA
+   DE AMPLITUDE de roll (`W=6s`, `src/eventos.py:medir_amplitude`);
+   `pitch_medido_deg` vem da janela de amplitude de PITCH (`W=12s`) —
+   `docs/JANELAS_POR_CANAL.md` testou contaminação por deriva/abatimento
+   (correlação com excursão de yaw e velocidade GPS) e não achou evidência
+   para pitch, então pitch usa a janela mais larga disponível, roll continua
+   restrito a `W=6s` (contaminação estabelecida por evidência de evento
+   único, `docs/ACHADOS_AUDITORIA.md` seção 8). As duas janelas nunca se
+   misturam — nenhuma coluna desta tabela mistura amplitude de um canal
+   medida na janela do outro.
+
+2. **Pitch não valida mais o modelo — mede o offset longitudinal do
+   pouso.** O sinal de pitch nos eventos centrais (seção 5,
+   `docs/ACHADOS_AUDITORIA.md`) é pequeno demais frente ao previsto (1,85°)
+   para ser lido como confirmação — ver `docs/DECISOES.md`, 2026-07-28. Por
+   isso `x_implicado_m`/`x_implicado_incerteza_m` (a inversão da fórmula de
+   pitch) é reportado como MEDIDA, ao lado de `y_implicado_m` (a mesma
+   inversão para roll, que continua sendo tratada como confirmação do
+   modelo nos eventos DEGRAU).
+
+Classificação de offset (herdada, inalterada — CONFIRMA/ANOMALO/
+NAO_CLASSIFICADO, baseada em `y_implicado/Y_PAD`, o eixo que ainda valida o
+modelo):
+  CONFIRMA        : razão |y_implicado|/(B/4) dentro de [0.7, 1.3]
   ANOMALO         : razão fora de [0.5, 1.6] (excentricidade implausível)
   NAO_CLASSIFICADO: entre os dois — não claramente um nem outro
+
+Classificação de evento (`roll_classificacao`/`pitch_classificacao`, NOVA,
+`src/eventos.py:classificar_evento`): INDISCRIMINAVEL / RAMPA / DEGRAU /
+AMBIGUO / SEM_JANELA_SUFICIENTE, com precedência SNR->RAMPA->DEGRAU->AMBIGUO
+e SNR = |delta(W=6)|/SE(delta) — SE(delta) propagado do ruído ambiente
+correlacionado (`docs/TAU_EMPIRICO.md`, `docs/PODER_DO_TESTE.md`), não mais
+sigma bruto.
 """
 
 import os
@@ -21,15 +53,14 @@ import csv
 import datetime
 
 import numpy as np
-from scipy.ndimage import uniform_filter1d
-from scipy.signal import find_peaks
 from pymavlink import DFReader
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 sys.path.insert(0, os.path.join(REPO_ROOT, "src"))
 from hydro import hidrostatica
-from eventos import detectar_degraus, parear_eventos
+from eventos import (detectar_degraus, parear_eventos, medir_amplitude,
+                     medir_deltas_multiplos, classificar_evento)
 from predicao import predizer
 
 DATA_RAW = os.path.join(REPO_ROOT, "data", "raw")
@@ -52,10 +83,11 @@ X_PAD, Y_PAD = L / 4, B / 4  # offset nominal "Diagonal Anterior"
 
 FAST_WIN = (2.0, 7.0)
 DRIFT_WIN = (5.0, 45.0)
-BASELINE_WIN = (-9.0, -1.0)
 
 CLASSIF_CONFIRMA = (0.7, 1.3)
 CLASSIF_ANOMALO_FORA_DE = (0.5, 1.6)
+
+DELTA_WS_DIAGNOSTICO = (3.0, 6.0, 12.0)
 
 
 def ler_log(path):
@@ -79,11 +111,6 @@ def hora_gps_utc(gps):
     t0, gwk, gms = gps[0]
     return (GPS_EPOCH + datetime.timedelta(weeks=int(gwk), milliseconds=int(gms))
             - datetime.timedelta(seconds=LEAP_SECONDS_GPS_UTC))
-
-
-def janela_std(t, sig, te, win):
-    m = (t >= te + win[0]) & (t < te + win[1])
-    return sig[m].std() if m.any() else np.nan
 
 
 def excursao(t, sig, te, win):
@@ -117,15 +144,25 @@ def periodo_medido(t, sig, te, janela=8.0, fast_win=FAST_WIN):
     return float(np.median(periodos)) if len(periodos) else np.nan
 
 
-def offset_implicado(delta_deg, GM, eixo):
+def offset_implicado(delta_deg, GM, m_usv=M_USV, m_huauv=M_HUAUV):
     """Inverte a fórmula de degrau estático: dado o degrau medido, que offset
     (x ou y) o explicaria com GM_T/GM_L geometricamente derivado?"""
     if np.isnan(delta_deg):
         return np.nan
-    return (np.sin(np.radians(delta_deg)) * (M_USV + M_HUAUV) * GM) / M_HUAUV
+    return (np.sin(np.radians(delta_deg)) * (m_usv + m_huauv) * GM) / m_huauv
 
 
-def classificar(razao):
+def offset_implicado_incerteza(delta_deg, se_deg, GM, m_usv=M_USV, m_huauv=M_HUAUV):
+    """Propaga SE(delta) (graus) para a incerteza do offset implicado (m),
+    por derivada de 1a ordem: d(offset)/d(delta_deg) =
+    radians(1)*cos(radians(delta_deg))*(m_usv+m_huauv)*GM/m_huauv."""
+    if np.isnan(delta_deg) or se_deg is None or np.isnan(se_deg):
+        return np.nan
+    deriv = np.radians(1.0) * np.cos(np.radians(delta_deg)) * (m_usv + m_huauv) * GM / m_huauv
+    return abs(deriv) * se_deg
+
+
+def classificar_offset(razao):
     if np.isnan(razao):
         return "NAO_CLASSIFICADO"
     a = abs(razao)
@@ -134,6 +171,27 @@ def classificar(razao):
     if a < CLASSIF_ANOMALO_FORA_DE[0] or a > CLASSIF_ANOMALO_FORA_DE[1]:
         return "ANOMALO"
     return "NAO_CLASSIFICADO"
+
+
+def dispersao(valores):
+    vals = [v for v in valores if not np.isnan(v)]
+    if len(vals) < 2:
+        return np.nan
+    return float(np.std(vals, ddof=1))
+
+
+def medir_canal(t, sig, tc, canal):
+    """Empacota amplitude+SE, classificação e diagnóstico multi-largura de
+    UM canal num único dict, ou None se não há evento neste canal na linha."""
+    if tc is None or np.isnan(tc):
+        return None
+    amp = medir_amplitude(t, sig, tc, canal)
+    classif = classificar_evento(t, sig, tc, canal)
+    multi = medir_deltas_multiplos(t, sig, tc, Ws=DELTA_WS_DIAGNOSTICO)
+    return dict(delta=amp["delta"], se=amp["se"], W=amp["W"],
+               classificacao=classif["classificacao"], snr=classif["snr"],
+               amp_w3=multi[3.0], amp_w6=multi[6.0], amp_w12=multi[12.0],
+               dispersao=dispersao([multi[3.0], multi[6.0], multi[12.0]]))
 
 
 def main():
@@ -154,61 +212,88 @@ def main():
         t, roll, pitch, yaw = att[:, 0], att[:, 1], att[:, 2], att[:, 3]
         hora = hora_gps_utc(gps)
 
-        ev_roll = detectar_degraus(t, roll)
-        ev_pitch = detectar_degraus(t, pitch)
+        ev_roll = detectar_degraus(t, roll, "roll")
+        ev_pitch = detectar_degraus(t, pitch, "pitch")
         pares = parear_eventos(ev_roll, ev_pitch)
 
         for p in pares:
-            te = p["t"]
-            roll_m, pitch_m = p["roll"], p["pitch"]
+            tr, tp = p["t_roll"], p["t_pitch"]
+            mr = medir_canal(t, roll, tr, "roll")
+            mp = medir_canal(t, pitch, tp, "pitch")
 
-            sigma_roll = janela_std(t, roll, te, BASELINE_WIN)
-            sigma_pitch = janela_std(t, pitch, te, BASELINE_WIN)
-            snr_roll = abs(roll_m) / sigma_roll if not np.isnan(roll_m) and sigma_roll else np.nan
-            snr_pitch = abs(pitch_m) / sigma_pitch if not np.isnan(pitch_m) and sigma_pitch else np.nan
+            roll_m = mr["delta"] if mr else np.nan
+            pitch_m = mp["delta"] if mp else np.nan
 
-            off_roll = offset_implicado(roll_m, hid["GM_T"], "y")
-            off_pitch = offset_implicado(pitch_m, hid["GM_L"], "x")
-            razao_roll = off_roll / Y_PAD if not np.isnan(off_roll) else np.nan
-            razao_pitch = off_pitch / X_PAD if not np.isnan(off_pitch) else np.nan
-            razao = razao_roll if not np.isnan(razao_roll) else razao_pitch
+            y_impl = offset_implicado(roll_m, hid["GM_T"]) if mr else np.nan
+            y_impl_se = offset_implicado_incerteza(roll_m, mr["se"], hid["GM_T"]) if mr else np.nan
+            x_impl = offset_implicado(pitch_m, hid["GM_L"]) if mp else np.nan
+            x_impl_se = offset_implicado_incerteza(pitch_m, mp["se"], hid["GM_L"]) if mp else np.nan
 
-            per_m = periodo_medido(t, roll, te)
+            razao_y = y_impl / Y_PAD if not np.isnan(y_impl) else np.nan
+            razao_x = x_impl / X_PAD if not np.isnan(x_impl) else np.nan
 
-            yaw_fast = excursao(t, yaw, te, FAST_WIN)
-            yaw_drift = excursao(t, yaw, te, DRIFT_WIN)
+            te_periodo = tr if tr is not None and not np.isnan(tr) else tp
+            per_m = periodo_medido(t, roll, te_periodo) if te_periodo is not None and not np.isnan(te_periodo) else np.nan
+
+            te_yaw = tr if tr is not None and not np.isnan(tr) else tp
+            yaw_fast = excursao(t, yaw, te_yaw, FAST_WIN) if te_yaw is not None and not np.isnan(te_yaw) else np.nan
+            yaw_drift = excursao(t, yaw, te_yaw, DRIFT_WIN) if te_yaw is not None and not np.isnan(te_yaw) else np.nan
 
             erro_roll = (abs(roll_m) - roll_previsto) / roll_previsto * 100 if not np.isnan(roll_m) else np.nan
             erro_pitch = (abs(pitch_m) - pitch_previsto) / pitch_previsto * 100 if not np.isnan(pitch_m) else np.nan
             erro_per = (per_m - periodo_previsto) / periodo_previsto * 100 if not np.isnan(per_m) else np.nan
 
-            linhas.append(dict(
-                log=logname, hora_gps_utc=hora.isoformat() if hora else "",
-                t_boot=round(te, 1),
-                roll_medido_deg=round(roll_m, 2) if not np.isnan(roll_m) else "",
-                roll_previsto_deg=round(roll_previsto, 2),
-                erro_roll_pct=round(erro_roll, 1) if not np.isnan(erro_roll) else "",
-                pitch_medido_deg=round(pitch_m, 2) if not np.isnan(pitch_m) else "",
-                pitch_previsto_deg=round(pitch_previsto, 2),
-                erro_pitch_pct=round(erro_pitch, 1) if not np.isnan(erro_pitch) else "",
-                periodo_medido_s=round(per_m, 3) if not np.isnan(per_m) else "",
-                periodo_previsto_s=round(periodo_previsto, 3),
-                erro_periodo_pct=round(erro_per, 1) if not np.isnan(erro_per) else "",
-                snr_roll=round(snr_roll, 1) if not np.isnan(snr_roll) else "",
-                snr_pitch=round(snr_pitch, 1) if not np.isnan(snr_pitch) else "",
-                offset_implicado_m=round(off_roll if not np.isnan(off_roll) else off_pitch, 4)
-                    if not (np.isnan(off_roll) and np.isnan(off_pitch)) else "",
-                razao_offset_B4=round(razao, 2) if not np.isnan(razao) else "",
-                excursao_yaw_fastwin_deg=round(yaw_fast, 2) if not np.isnan(yaw_fast) else "",
-                excursao_yaw_driftwin_deg=round(yaw_drift, 2) if not np.isnan(yaw_drift) else "",
-                classificacao=classificar(razao),
-            ))
+            def r(x, n=4):
+                return round(x, n) if x is not None and not np.isnan(x) else ""
 
-    cols = ["log", "hora_gps_utc", "t_boot", "roll_medido_deg", "roll_previsto_deg",
-            "erro_roll_pct", "pitch_medido_deg", "pitch_previsto_deg", "erro_pitch_pct",
+            linhas.append({
+                "log": logname, "hora_gps_utc": hora.isoformat() if hora else "",
+                "t_roll": r(tr, 1), "t_pitch": r(tp, 1),
+                "roll_medido_deg": r(roll_m, 2),
+                "roll_incerteza_deg": r(mr["se"], 2) if mr else "",
+                "roll_previsto_deg": r(roll_previsto, 2),
+                "erro_roll_pct": r(erro_roll, 1),
+                "roll_snr": r(mr["snr"], 1) if mr and mr["snr"] is not None else "",
+                "roll_classificacao": mr["classificacao"] if mr else "",
+                "roll_amp_w3_deg": r(mr["amp_w3"], 2) if mr else "",
+                "roll_amp_w6_deg": r(mr["amp_w6"], 2) if mr else "",
+                "roll_amp_w12_deg": r(mr["amp_w12"], 2) if mr else "",
+                "roll_dispersao_deg": r(mr["dispersao"], 2) if mr else "",
+                "pitch_medido_deg": r(pitch_m, 2),
+                "pitch_incerteza_deg": r(mp["se"], 2) if mp else "",
+                "pitch_previsto_deg": r(pitch_previsto, 2),
+                "erro_pitch_pct": r(erro_pitch, 1),
+                "pitch_snr": r(mp["snr"], 1) if mp and mp["snr"] is not None else "",
+                "pitch_classificacao": mp["classificacao"] if mp else "",
+                "pitch_amp_w3_deg": r(mp["amp_w3"], 2) if mp else "",
+                "pitch_amp_w6_deg": r(mp["amp_w6"], 2) if mp else "",
+                "pitch_amp_w12_deg": r(mp["amp_w12"], 2) if mp else "",
+                "pitch_dispersao_deg": r(mp["dispersao"], 2) if mp else "",
+                "periodo_medido_s": r(per_m, 3),
+                "periodo_previsto_s": r(periodo_previsto, 3),
+                "erro_periodo_pct": r(erro_per, 1),
+                "y_implicado_m": r(y_impl, 4),
+                "y_implicado_incerteza_m": r(y_impl_se, 4),
+                "razao_y_B4": r(razao_y, 2),
+                "classificacao_offset": classificar_offset(razao_y),
+                "x_implicado_m": r(x_impl, 4),
+                "x_implicado_incerteza_m": r(x_impl_se, 4),
+                "razao_x_L4": r(razao_x, 2),
+                "excursao_yaw_fastwin_deg": r(yaw_fast, 2),
+                "excursao_yaw_driftwin_deg": r(yaw_drift, 2),
+            })
+
+    cols = ["log", "hora_gps_utc", "t_roll", "t_pitch",
+            "roll_medido_deg", "roll_incerteza_deg", "roll_previsto_deg", "erro_roll_pct",
+            "roll_snr", "roll_classificacao",
+            "roll_amp_w3_deg", "roll_amp_w6_deg", "roll_amp_w12_deg", "roll_dispersao_deg",
+            "pitch_medido_deg", "pitch_incerteza_deg", "pitch_previsto_deg", "erro_pitch_pct",
+            "pitch_snr", "pitch_classificacao",
+            "pitch_amp_w3_deg", "pitch_amp_w6_deg", "pitch_amp_w12_deg", "pitch_dispersao_deg",
             "periodo_medido_s", "periodo_previsto_s", "erro_periodo_pct",
-            "snr_roll", "snr_pitch", "offset_implicado_m", "razao_offset_B4",
-            "excursao_yaw_fastwin_deg", "excursao_yaw_driftwin_deg", "classificacao"]
+            "y_implicado_m", "y_implicado_incerteza_m", "razao_y_B4", "classificacao_offset",
+            "x_implicado_m", "x_implicado_incerteza_m", "razao_x_L4",
+            "excursao_yaw_fastwin_deg", "excursao_yaw_driftwin_deg"]
     out = os.path.join(RESULTS_DIR, "tabela_validacao.csv")
     with open(out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols)

@@ -39,11 +39,12 @@ def ler_roll(logname, cache={}):
 
 def main():
     rows = [r for r in carregar_tabela()
-            if r["roll_medido_deg"] != "" and r["classificacao"] == "CONFIRMA"]
+            if r["roll_medido_deg"] != "" and r["classificacao_offset"] == "CONFIRMA"
+            and r["roll_classificacao"] != "RAMPA"]
 
     curvas = []
     for r in rows:
-        logname, te = r["log"], float(r["t_boot"])
+        logname, te = r["log"], float(r["t_roll"])
         degrau = float(r["roll_medido_deg"])
         att = ler_roll(logname)
         t_exp, roll_exp = att[:, 0], att[:, 1]

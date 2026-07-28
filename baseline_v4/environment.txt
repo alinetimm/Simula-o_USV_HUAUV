@@ -1,0 +1,31 @@
+Baseline v4 capturado em: 2026-07-28
+Commit auditado: retomada dos itens 2-7 (docs/DECISOES.md, correção da janela de amplitude
+por canal, SE(delta) no lugar de sigma bruto, termo de massa nos 6 scripts pendentes)
+
+Diferença em relação a baseline_v2/: results/tabela_validacao.csv reescrito (36 colunas, 22
+eventos — antes 25/19 colunas); roll_medido_deg/pitch_medido_deg agora vêm da janela de
+amplitude por canal (roll W=6s, pitch W=12s, docs/JANELAS_POR_CANAL.md), não da janela
+pre=8/post=5/gap=1 antiga. scripts/Overlay_SimVsExp.py e scripts/Validacao_2026.py: termo
+restaurador inalterado nesta fase (já corrigido em baseline_v2/) — a pequena diferença de
+stdout (66.8s->66.9s, Δroll_det 3.23->3.04) vem só de src/eventos.py:detectar_degraus
+remedir a amplitude reportada na janela de amplitude do canal, em vez de reusar o delta da
+janela de localização (ver docs/DECISOES.md, correção de viés de seleção desta mesma fase).
+Analise_de_sensibilidade.py, Analise_Sensibilidade_2.0.py, Animation.py,
+Cenarios_Metodos_Tipos.py, Comparação_de_métodos.py, Simulação_completa.py: termo de massa
+corrigido (m_usv+m_pousado(t) no lugar de m_usv sozinho) — GM_T/GM_L continuam digitados
+nesses 6 (sem KG validado para m_usv=21,987kg, ver docs/ACHADOS_AUDITORIA.md seção 13.4).
+Ver docs/DECISOES.md para o detalhe completo e a razão de cada número que mudou.
+
+Ambiente (venv limpo, não commitado):
+  python: 3.10.12 (main, Jun 22 2026, 18:55:27) [GCC 11.4.0]
+  numpy: 2.2.6
+  scipy: 1.15.3
+  matplotlib: 3.10.9
+  pymavlink: 2.4.49
+
+Gerado por:
+  Overlay_SimVsExp.py              -> overlay_simvsexp_stdout.txt
+  Validacao_2026.py                -> validacao_2026_stdout.txt
+  gerar_tabela_validacao.py        -> tabela_validacao.csv
+  gerar_resultados_md.py           -> RESULTADOS.md
+  Overlay_SimVsExp.py (write_metrics_csv) -> metrics_summary.csv

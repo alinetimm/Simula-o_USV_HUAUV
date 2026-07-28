@@ -51,22 +51,35 @@ def get_huauv_forces(t):
     
     return max(0, m_HUAUV * g - thrust)
 
+def massa_pousada(t):
+    """Massa do HUAUV que o casco sustenta no instante t. Este script não
+    modela uma rampa de decolagem gradual (sem SPIKE_DURATION/
+    LIFTOFF_DURATION como nos demais scripts) — o pulso de empuxo em
+    TAKEOFF_START é um degrau, não uma rampa; por isso a massa pousada cai a
+    zero exatamente em TAKEOFF_START, não numa janela de liftoff separada.
+    m_HUAUV enquanto pousado (do fim da rampa de pouso até o início da
+    decolagem), 0 fora disso. Corrige docs/ACHADOS_AUDITORIA.md seção
+    12.1/13.4 (docs/DECISOES.md, 2026-07-28) — a rigidez restauradora usava
+    m_usv sozinho."""
+    land_end = LAND_START + LAND_DURATION
+    return m_HUAUV if land_end <= t < TAKEOFF_START else 0.0
+
 def usv_dynamics(t, s, M_inv, params):
     eta, nu = s[:6], s[6:]
     gm_t_fac, gm_l_fac, m_fac = params
-    
+
     D = np.diag(D_lin_base + D_quad_base * np.abs(nu))
     D[2,4], D[4,2] = Z_q_lin, Z_q_lin
-    
 
-    m_curr = m_usv * m_fac
+
+    m_curr = m_usv * m_fac + massa_pousada(t)
     W_curr = m_curr * g
-    
+
     g_eta = np.zeros(6)
     g_eta[2] = rho_water * g * A_wp_nom * eta[2]
     g_eta[3] = W_curr * (GM_T_NOMINAL * gm_t_fac) * np.sin(eta[3])
-    g_eta[4] = W_curr * (GM_L_NOMINAL * gm_l_fac) * np.sin(eta[4]) 
-    
+    g_eta[4] = W_curr * (GM_L_NOMINAL * gm_l_fac) * np.sin(eta[4])
+
     F_z = get_huauv_forces(t)
     tau_ext = np.zeros(6)
     tau_ext[2] = F_z

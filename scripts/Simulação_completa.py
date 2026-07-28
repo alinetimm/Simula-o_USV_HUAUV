@@ -81,25 +81,32 @@ def get_coriolis_matrix(nu):
     return CRB + CA
 
 
-def get_restoring_forces(eta):
-    """Calcula as forças restauradoras hidrostáticas."""
-    phi, theta, z = eta[3], eta[4], eta[2]
-    g_vec = np.zeros(6)
-    
-    g_vec[2] = rho_water * g * A_wp * z
-    
-
-    g_vec[3] = GM_T * (m_usv * g) * np.sin(phi)
-    g_vec[4] = GM_L * (m_usv * g) * np.sin(theta)
-    return g_vec
-
-
 LAND_START = 2.0
 LAND_DURATION = 1.5
 TAKEOFF_START = 10.0
 SPIKE_DURATION = 0.5
 LIFTOFF_DURATION = 0.3
 MAX_THRUST_FACTOR = 1.4
+
+def massa_pousada(t):
+    """Massa do HUAUV que o casco sustenta (contribui à rigidez restauradora)
+    no instante t: m_HUAUV enquanto pousado, 0 antes do contato. Corrige
+    docs/ACHADOS_AUDITORIA.md seção 12.1/13.4 (docs/DECISOES.md,
+    2026-07-28) — a rigidez restauradora usava m_usv sozinho."""
+    land_end = LAND_START + LAND_DURATION
+    spike_end = TAKEOFF_START + SPIKE_DURATION
+    liftoff_end = spike_end + LIFTOFF_DURATION
+    return m_HUAUV if land_end <= t < liftoff_end else 0.0
+
+def get_restoring_forces(eta, t):
+    """Calcula as forças restauradoras hidrostáticas."""
+    phi, theta, z = eta[3], eta[4], eta[2]
+    g_vec = np.zeros(6)
+    g_vec[2] = rho_water * g * A_wp * z
+    m_total = m_usv + massa_pousada(t)
+    g_vec[3] = GM_T * (m_total * g) * np.sin(phi)
+    g_vec[4] = GM_L * (m_total * g) * np.sin(theta)
+    return g_vec
 
 def get_ground_effect_coeff(z_rel, R):
     """Calcula o coeficiente de amplificação do Efeito Solo (k_ge)."""
@@ -171,7 +178,7 @@ def usv_dynamics(t, s):
     D[4,2] = Z_q
     
 
-    g_eta = get_restoring_forces(eta)
+    g_eta = get_restoring_forces(eta, t)
     F_HUAUV_z = get_huauv_forces(t, s) 
     
     tau_HUAUV = np.zeros(6)

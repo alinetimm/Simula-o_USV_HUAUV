@@ -100,6 +100,20 @@ def get_huauv_forces(t, s_usv):
 
     return F_static + F_downwash
 
+def massa_pousada(t):
+    """Massa do HUAUV que o casco sustenta (contribui ao deslocamento e à
+    rigidez restauradora) no instante t: m_HUAUV enquanto ele está sobre o
+    convés (do fim do pouso ao fim da decolagem), 0 antes do contato. Mesma
+    máquina de fases de get_huauv_forces. Corrige
+    docs/ACHADOS_AUDITORIA.md seção 12.1/13.4 (docs/DECISOES.md,
+    2026-07-28): a rigidez restauradora usava m_usv sozinho, subestimando-a
+    enquanto o HUAUV está pousado. Independente de GM_T/KG — não requer o
+    GM_T geométrico desta configuração (m_usv=21,987 kg, sem KG validado)."""
+    land_end = LAND_START + LAND_DURATION
+    spike_end = TAKEOFF_START + SPIKE_DURATION
+    liftoff_end = spike_end + LIFTOFF_DURATION
+    return m_HUAUV if land_end <= t < liftoff_end else 0.0
+
 def usv_dynamics(t, s, M_inv, MA_varied, D_coeffs):
     """Função principal da dinâmica do USV para o solver ODE."""
     eta, nu = s[:6], s[6:]
@@ -118,9 +132,10 @@ def usv_dynamics(t, s, M_inv, MA_varied, D_coeffs):
 
     phi, theta = eta[3], eta[4]
     g_eta = np.zeros(6)
-    g_eta[2] = rho_water * g * A_wp * eta[2] 
-    g_eta[3] = GM_T * (m_usv * g) * np.sin(phi)
-    g_eta[4] = GM_L * (m_usv * g) * np.sin(theta)
+    g_eta[2] = rho_water * g * A_wp * eta[2]
+    m_total = m_usv + massa_pousada(t)
+    g_eta[3] = GM_T * (m_total * g) * np.sin(phi)
+    g_eta[4] = GM_L * (m_total * g) * np.sin(theta)
     
 
     F_HUAUV_z = get_huauv_forces(t, s)

@@ -30,7 +30,7 @@ def main():
     for ax, canal, cor in zip(axes, ["roll", "pitch"], ["#2166ac", "#d62728"]):
         medido = np.array([num(r, f"{canal}_medido_deg") for r in rows])
         previsto = np.array([num(r, f"{canal}_previsto_deg") for r in rows])
-        classif = [r["classificacao"] for r in rows]
+        classif = [r["classificacao_offset"] for r in rows]
         mask = ~np.isnan(medido)
         medido, previsto = medido[mask], previsto[mask]
         classif = [c for c, m in zip(classif, mask) if m]

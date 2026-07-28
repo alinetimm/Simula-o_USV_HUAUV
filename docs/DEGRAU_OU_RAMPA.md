@@ -15,6 +15,19 @@ das duas leituras oferecidas naquele relatório era válida.
 Este documento é puramente diagnóstico: **não altera `src/eventos.py`, a
 tabela nem as figuras.**
 
+**Atualização 2026-07-28 (`docs/DECISOES.md`)**: duas mudanças, cobertas na
+seção 7 abaixo. (a) O SNR usado na classificação trocou de `σ` bruto para
+`SE(delta)=σ√(2τ/W)`, com `τ` medido por autocorrelação
+(`docs/TAU_EMPIRICO.md`) — nenhum veredito dos 26 eventos classificáveis
+mudou, verificado evento a evento, não assumido. (b) A janela de
+**amplitude** (não a de discriminação, que continua `W=6/W=12` para os dois
+canais neste documento) passou a ser específica por canal — roll `W=6s`,
+pitch `W=12s` (`docs/JANELAS_POR_CANAL.md`) — implementada em
+`src/eventos.py` e refletida em `results/tabela_validacao.csv`, que agora é
+a fonte oficial de amplitude por evento, não a tabela da seção 3 abaixo (que
+continua válida como diagnóstico de discriminação degrau-vs-rampa, com `W`
+igual para os dois canais por desenho).
+
 ## 1. Metodologia
 
 - **Gap = 4,0s** de cada lado do evento — exclui a subida abrupta do degrau
@@ -219,7 +232,70 @@ eventos — os desvios da razão nominal são grandes mesmo nos pares de sinal
 correto, e a metade dos pares de sinal igual envolve parceiros pitch de SNR
 baixo o suficiente para que o sinal medido não seja confiável.
 
-## 7. Apêndice — reprodutibilidade
+## 7. Revisão do SNR: `SE(delta)` em vez de `σ` bruto (2026-07-28)
+
+`docs/DECISOES.md`, 2026-07-28: o SNR usado na seção 2 (`|delta(W=6)|/σ`)
+subestima a incerteza real de uma diferença de duas medianas de janela,
+porque não conta a correlação temporal do ruído ambiente. Trocado por
+`SE(delta) = σ·√(2τ/W)`, com `τ_e` medido por autocorrelação
+(`docs/TAU_EMPIRICO.md`: `τ_roll=2,590s`, `τ_pitch=2,934s`).
+
+Como `SE(delta)` é uma função só de `(canal, W)`, não do evento individual,
+a troca equivale a multiplicar o SNR antigo por um fator fixo por canal:
+`σ/SE(delta) = √(6/(2τ))` — **1,076× para roll**, **1,011× para pitch** (o
+`τ` medido é menor que `W=6s` nos dois canais, então `SE(delta)` é *menor*
+que `σ` bruto, e o SNR novo é sistematicamente um pouco *maior* que o
+antigo, não menor).
+
+Recalculado evento a evento, para os 26 eventos que tinham classificação
+(os 12 `SEM_JANELA_SUFICIENTE` não têm SNR em nenhuma das duas versões):
+
+| log | canal | tc | SNR antigo (σ) | SNR novo (SE) | distância ao limiar 3,0 | classif. antiga | classif. nova | mudou? |
+|---|---|---|---|---|---|---|---|---|
+| 178 | roll  | 284,1 | 3,481 | 3,746 | 16,0% | DEGRAU | DEGRAU | não |
+| 178 | pitch | 280,8 | 0,767 | 0,776 | 74,4% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 178 | pitch | 316,8 | 2,926 | 2,959 | 2,5%  | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 180 | roll  | 129,9 | 3,327 | 3,581 | 10,9% | AMBIGUO | AMBIGUO | não |
+| 180 | roll  | 180,4 | 3,731 | 4,015 | 24,4% | AMBIGUO | AMBIGUO | não |
+| 180 | pitch | 88,6  | 3,758 | 3,800 | 25,3% | AMBIGUO | AMBIGUO | não |
+| 180 | pitch | 132,3 | 0,884 | 0,894 | 70,5% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 180 | pitch | 183,3 | 1,014 | 1,026 | 66,2% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 181 | roll  | 207,4 | 3,808 | 4,098 | 26,9% | DEGRAU | DEGRAU | não |
+| 183 | roll  | 375,6 | 10,135| 10,907| 237,8%| AMBIGUO | AMBIGUO | não |
+| 183 | roll  | 404,1 | 3,462 | 3,725 | 15,4% | AMBIGUO | AMBIGUO | não |
+| 183 | roll  | 448,3 | 3,019 | 3,249 | 0,6%  | AMBIGUO | AMBIGUO | não |
+| 183 | roll  | 477,0 | 2,577 | 2,773 | 14,1% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 183 | roll  | 563,0 | 3,558 | 3,829 | 18,6% | AMBIGUO | AMBIGUO | não |
+| 183 | roll  | 608,3 | 1,385 | 1,490 | 53,8% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 183 | roll  | 663,0 | 1,692 | 1,821 | 43,6% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 183 | roll  | 702,6 | 3,288 | 3,539 | 9,6%  | AMBIGUO | AMBIGUO | não |
+| 183 | pitch | 369,8 | 3,758 | 3,800 | 25,3% | AMBIGUO | AMBIGUO | não |
+| 183 | pitch | 403,2 | 2,770 | 2,801 | 7,7%  | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 183 | pitch | 447,5 | 2,003 | 2,025 | 33,2% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 183 | pitch | 472,5 | 1,664 | 1,683 | 44,5% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 183 | pitch | 502,2 | 3,654 | 3,695 | 21,8% | AMBIGUO | AMBIGUO | não |
+| 183 | pitch | 569,0 | 0,754 | 0,763 | 74,9% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 183 | pitch | 598,0 | 0,455 | 0,460 | 84,8% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 183 | pitch | 642,8 | 2,692 | 2,722 | 10,3% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
+| 183 | pitch | 685,7 | 3,771 | 3,813 | 25,7% | AMBIGUO | AMBIGUO | não |
+
+**0/26 vereditos mudaram.** Quatro eventos têm SNR antigo a ≤10% do limiar
+3,0 (183 roll 448,3: 0,6%; 178 pitch 316,8: 2,5%; 183 pitch 403,2: 7,7%; 183
+roll 702,6: 9,6% — não três como uma estimativa inicial havia sugerido;
+verificados um a um, não descartados por arredondamento). Nenhum deles
+cruza o limiar com a correção, porque o fator de correção (1,076×/1,011×) é
+pequeno e sistemático — não há evento cujo SNR antigo estivesse a menos de
+7,6% *abaixo* de 3,0 (a única direção em que o roll poderia cruzar) nem a
+menos de 1,1% abaixo (pitch). O evento mais próximo de cruzar é 183 roll
+448,3, que já estava a 0,6% *acima* do limiar (então já contava, nas duas
+versões).
+
+**Conclusão do item 1**: a troca de metodologia é real e vale registrar (o
+SNR de qualquer evento futuro será sistematicamente ~7,6% maior em roll e
+~1,1% maior em pitch), mas não muda nenhuma leitura já publicada nas seções
+anteriores deste documento. Isto foi verificado, não assumido.
+
+## 8. Apêndice — reprodutibilidade
 
 Os dois scripts abaixo rodaram nesta sessão em
 `/tmp/.../scratchpad/degrau_ou_rampa3.py` e `razao_test.py` (não fazem parte
