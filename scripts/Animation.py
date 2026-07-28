@@ -4,12 +4,20 @@ from scipy.integrate import solve_ivp
 import matplotlib.patches as patches
 from matplotlib.animation import FuncAnimation
 import os
+import sys
 
-m_usv = 21.987
-I_xx_cad, I_yy_cad, I_zz_cad = 3.450, 2.124, 5.317
-L, B, H = 1.276, 1.000, 0.2993
-GM_T = 0.65
-GM_L = 2.67
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, os.path.join(REPO_ROOT, 'src'))
+from hydro import hidrostatica
+
+# Configuração única de massa/geometria (docs/DECISOES.md, 2026-07-28):
+# m_usv=24,37837kg (com a caixa de hardware, o único KG medido), KG=0,1328.
+# GM_T, GM_L, A_wp: derivados da geometria do casco (docs/ACHADOS_AUDITORIA.md
+# seção 3) via src/hydro.py, não mais constantes digitadas.
+m_usv = 24.37837
+I_xx_cad, I_yy_cad, I_zz_cad = 3.95093, 2.24630, 5.86435
+L, B, H = 1.27616, 1.000, 0.2993
 
 X_uu = 24.6
 Y_vv = 172.2
@@ -19,7 +27,7 @@ K_p, K_pp = 300, 500
 M_q, M_qq = 200, 400
 
 m_HUAUV = 10.0
-r_pad = np.array([0.1, 0.05, -0.2])
+r_pad = np.array([L / 4, B / 4, -0.2])
 g = 9.81
 rho_water = 1025
 rho_air = 1.225
@@ -30,8 +38,8 @@ A_disk = n_rotors * np.pi * R_rotor**2
 k_ge_max = 1.8
 c_ge = 1.0
 
-diam_casco = 0.20
-A_wp = 2 * L * diam_casco
+_hid = hidrostatica(m=m_usv, rho=rho_water, L=L, s=0.601, d=0.220, KG=0.1328)
+GM_T, GM_L, A_wp = _hid['GM_T'], _hid['GM_L'], _hid['A_wp']
 
 MRB = np.diag([m_usv, m_usv, m_usv, I_xx_cad, I_yy_cad, I_zz_cad])
 MA = np.zeros((6, 6))

@@ -1,0 +1,11 @@
+cenario,fase,pico_roll_deg,pico_pitch_deg,equilibrio_roll_deg,equilibrio_pitch_deg,limite_seguranca_roll_deg,limite_seguranca_pitch_deg,razao_pico_limite_roll,razao_pico_limite_pitch,dentro_do_limite
+Nominal,pouso,0.0,0.0419,0.0,0.0,12.4224,5.8145,0.0,0.0072,True
+Nominal,decolagem,0.0,0.0673,0.0,0.0,12.4224,5.8145,0.0,0.0116,True
+Longitudinal_Fwd,pouso,0.0,3.4186,0.0,-1.8528,12.4224,5.8145,0.0,0.588,True
+Longitudinal_Fwd,decolagem,0.0,4.0214,0.0,-0.0,12.4224,5.8145,0.0,0.6916,True
+Transversal_Stbd,pouso,3.1376,0.0419,2.1203,0.0,12.4224,5.8145,0.2526,0.0072,True
+Transversal_Stbd,decolagem,3.8632,0.0673,0.0048,0.0001,12.4224,5.8145,0.311,0.0116,True
+Diagonal_Ant,pouso,3.1406,3.4171,2.1213,-1.8523,12.4224,5.8145,0.2528,0.5877,True
+Diagonal_Ant,decolagem,3.8689,4.0185,0.0048,0.0001,12.4224,5.8145,0.3114,0.6911,True
+Diagonal_Post,pouso,3.1408,3.445,-2.1213,1.8523,12.4224,5.8145,0.2528,0.5925,True
+Diagonal_Post,decolagem,3.8687,4.0149,-0.0048,0.0001,12.4224,5.8145,0.3114,0.6905,True

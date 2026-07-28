@@ -1,0 +1,14 @@
+metric,valor,unidade,fonte
+pouso_boot_detectado,66.9,s,print_report
+roll_degrau_rapido_exp,3.24,graus,measure_step (FAST_WIN)
+roll_degrau_rapido_sim,2.18,graus,__main__ (sim_roll_fast)
+roll_erro_abs,1.06,graus,print_report
+roll_GM_T_implicito_exp,1.29,m,implied_GM_T
+GM_T_modelo_usado,1.966,m,constante do script
+roll_deriva_pos_pouso_slope,38.5,m-grau/s (x1e3),measure_step (DRIFT_WIN)
+roll_nivel_tardio,3.93,graus,measure_step (DRIFT_WIN)
+pitch_degrau_rapido_exp,0.55,graus,measure_step (FAST_WIN)
+pitch_degrau_rapido_sim,-2.02,graus,__main__ (sim_pitch_fast)
+pitch_status,INCONCLUSIVO,-,print_report
+equilibrio_analitico_roll,2.12,graus,__main__ (fórmula fechada)
+equilibrio_analitico_pitch,-1.85,graus,__main__ (fórmula fechada)
