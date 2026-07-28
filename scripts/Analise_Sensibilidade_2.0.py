@@ -1,24 +1,31 @@
+import os
+import sys
 import matplotlib
 matplotlib.use('Agg')
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
 
-m_usv = 21.987
-I_xx, I_yy, I_zz = 3.450, 2.124, 5.317
-L, B = 1.276, 1.000
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, os.path.join(REPO_ROOT, 'src'))
+from hydro import hidrostatica
+
+# Configuração única de massa/geometria (docs/DECISOES.md, 2026-07-28):
+# m_usv=24,37837kg (com a caixa de hardware, o único KG medido), KG=0,1328.
+m_usv = 24.37837
+I_xx, I_yy, I_zz = 3.95093, 2.24630, 5.86435
+L, B = 1.27616, 1.000
 g = 9.81
 rho_water = 1025
 
+# GM_T_NOMINAL, GM_L_NOMINAL, A_wp_nom: derivados da geometria do casco via
+# src/hydro.py, não mais constantes digitadas.
+_hid = hidrostatica(m=m_usv, rho=rho_water, L=L, s=0.601, d=0.220, KG=0.1328)
+GM_T_NOMINAL, GM_L_NOMINAL, A_wp_nom = _hid['GM_T'], _hid['GM_L'], _hid['A_wp']
 
-GM_T_NOMINAL = 0.603  
-GM_L_NOMINAL = 2.65   
-
-A_wp_nom = 2 * L * 0.20 
-
-
-m_HUAUV = 10.0 
-r_pad_diagonal = np.array([-0.4, 0.3, -0.2]) 
+m_HUAUV = 10.0
+r_pad_diagonal = np.array([L / 4, B / 4, -0.2])
 
 
 LAND_START, LAND_DURATION = 2.0, 1.5

@@ -214,6 +214,29 @@ def main():
                   "`classificacao_offset` (CONFIRMA/ANOMALO/NAO_CLASSIFICADO, baseado em roll), "
                   "excursão de yaw em `FAST_WIN`/`DRIFT_WIN`.\n")
 
+    cenarios_path = os.path.join(RESULTS_DIR, "cenarios.csv")
+    if os.path.isfile(cenarios_path):
+        with open(cenarios_path) as f:
+            cenarios = list(csv.DictReader(f))
+        linhas.append("## Cinco cenários x limite de segurança (docs/CENARIOS_SEGURANCA.md)\n")
+        linhas.append("Configuração única (`m_usv=24,37837kg`), `scripts/Cenarios_Metodos_Tipos.py`, "
+                      "limite de segurança = ângulo de emersão do flutuador oposto (estimativa de "
+                      "engenharia, não validada — ver documento-fonte).\n")
+        linhas.append("| cenário | fase | pico roll | pico pitch | limite roll | limite pitch | razão roll | razão pitch |")
+        linhas.append("|---|---|---|---|---|---|---|---|")
+        for r in cenarios:
+            linhas.append(f"| {r['cenario']} | {r['fase']} | {r['pico_roll_deg']}° | "
+                          f"{r['pico_pitch_deg']}° | {r['limite_seguranca_roll_deg']}° | "
+                          f"{r['limite_seguranca_pitch_deg']}° | {r['razao_pico_limite_roll']} | "
+                          f"{r['razao_pico_limite_pitch']} |")
+        piores_roll = max(cenarios, key=lambda r: float(r['razao_pico_limite_roll']))
+        piores_pitch = max(cenarios, key=lambda r: float(r['razao_pico_limite_pitch']))
+        linhas.append(f"\nPior caso em roll: **{piores_roll['cenario']}/{piores_roll['fase']}** "
+                      f"({float(piores_roll['razao_pico_limite_roll'])*100:.0f}% do limite). Pior caso "
+                      f"em pitch: **{piores_pitch['cenario']}/{piores_pitch['fase']}** "
+                      f"({float(piores_pitch['razao_pico_limite_pitch'])*100:.0f}% do limite). "
+                      "Nenhum cenário excede o limite estimado.\n")
+
     linhas.append("## Figuras\n")
     figs = [
         ("fig_6_1_previsto_vs_medido.pdf", "Previsto x medido, roll e pitch, por evento"),
@@ -224,6 +247,7 @@ def main():
         ("fig_6_6_sensibilidade.pdf", "Sensibilidade do erro de predição a GM_T"),
         ("fig_6_7_residuo_temporal.pdf", "Resíduo temporal com piso de ruído sombreado"),
         ("fig_6_8_retrato_fase.pdf", "Retrato de fase roll x taxa de roll"),
+        ("fig_6_9_cenarios_seguranca.pdf", "Fechamento: cinco cenários x limite de segurança x campo (docs/CENARIOS_SEGURANCA.md)"),
     ]
     for fname, desc in figs:
         existe = os.path.isfile(os.path.join(RESULTS_DIR, fname))

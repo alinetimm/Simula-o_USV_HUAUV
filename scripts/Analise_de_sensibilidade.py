@@ -1,22 +1,32 @@
+import os
+import sys
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
 
-m_usv = 21.987
-I_xx_cad, I_yy_cad, I_zz_cad = 3.450, 2.124, 5.317
-L, B, H = 1.276, 1.000, 0.2993
-GM_T, GM_L = 0.65, 2.67 
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, os.path.join(REPO_ROOT, 'src'))
+from hydro import hidrostatica
+
+# Configuração única de massa/geometria (docs/DECISOES.md, 2026-07-28):
+# m_usv=24,37837kg (com a caixa de hardware, o único KG medido), KG=0,1328.
+# GM_T, GM_L, A_wp: derivados da geometria do casco (docs/ACHADOS_AUDITORIA.md
+# seção 3) via src/hydro.py, não mais constantes digitadas.
+m_usv = 24.37837
+I_xx_cad, I_yy_cad, I_zz_cad = 3.95093, 2.24630, 5.86435
+L, B, H = 1.27616, 1.000, 0.2993
 m_HUAUV = 10.0
-r_pad = np.array([0.1, 0.05, -0.2])
+r_pad = np.array([L / 4, B / 4, -0.2])
 g = 9.81
 rho_water = 1025
 
 n_rotors = 4
 R_rotor = 0.17
-k_ge_max = 1.8  
-c_ge = 1.0      
-diam_casco = 0.20
-A_wp = 2 * L * diam_casco
+k_ge_max = 1.8
+c_ge = 1.0
+_hid = hidrostatica(m=m_usv, rho=rho_water, L=L, s=0.601, d=0.220, KG=0.1328)
+GM_T, GM_L, A_wp = _hid['GM_T'], _hid['GM_L'], _hid['A_wp']
 
 LAND_START, LAND_DURATION = 2.0, 1.5
 TAKEOFF_START, SPIKE_DURATION, LIFTOFF_DURATION = 10.0, 0.5, 0.3
@@ -106,9 +116,8 @@ def massa_pousada(t):
     convés (do fim do pouso ao fim da decolagem), 0 antes do contato. Mesma
     máquina de fases de get_huauv_forces. Corrige
     docs/ACHADOS_AUDITORIA.md seção 12.1/13.4 (docs/DECISOES.md,
-    2026-07-28): a rigidez restauradora usava m_usv sozinho, subestimando-a
-    enquanto o HUAUV está pousado. Independente de GM_T/KG — não requer o
-    GM_T geométrico desta configuração (m_usv=21,987 kg, sem KG validado)."""
+    2026-07-27/28): a rigidez restauradora usava m_usv sozinho, subestimando-a
+    enquanto o HUAUV está pousado."""
     land_end = LAND_START + LAND_DURATION
     spike_end = TAKEOFF_START + SPIKE_DURATION
     liftoff_end = spike_end + LIFTOFF_DURATION

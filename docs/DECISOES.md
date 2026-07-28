@@ -653,3 +653,150 @@ pendentes, `scripts/Overlay_SimVsExp.py` — só a assinatura de `detect_event`,
 `results/*`, `baseline_v4/`, `docs/JANELAS_POR_CANAL.md`, `docs/ERRATA.md`,
 `docs/DEGRAU_OU_RAMPA.md`) foram alterados. `src/hydro.py` e `src/predicao.py` não foram tocados.
 `data/raw/` não foi tocado. Nenhum push executado.
+
+## 2026-07-28 — Correção ao item 6 anterior: geometria do pad é fixada, pitch não mede `x` — vira discrepância aberta
+
+**Decisão do usuário.** A geometria do pad de pouso é fixada pela usuária (`x=L/4`, `y=B/4`) —
+não deve ser tratada como algo que o pitch medido re-infere. A leitura de `x_implicado` como
+"medida do offset" (entrada anterior, item 6) foi substituída: a discrepância entre `1,85°`
+previsto e `~0,40-0,68°` medido é entre **modelo e medida**, não entre duas hipóteses de posição
+de pouso. Só o item 6 do prompt anterior foi substituído — itens 0-5 e 7 permanecem como
+executados e commitados.
+
+### README seção 1 — nova estrutura de três blocos
+
+VALIDADO (hidrostática, período 4%, roll 1,86°±0,10° vs 2,12°, 12% sistemático, `GM_T` efetivo
+2,2345m) inalterado. **"Medido, não validado" removido, substituído por "Discrepância aberta":**
+pitch previsto `1,85°` (`x=L/4` do flutuador, fixo) contra medido `0,40°±0,54°` (`W=12s`) ou
+`0,68°±0,76°` (`W=6s`) — `1,5σ` a `2,7σ` abaixo da predição conforme a janela. Três explicações
+listadas, nenhuma testável com os dados atuais: erro em `I_L`, amortecimento longitudinal não
+identificado, ou sinal no piso de ruído. Declarado explicitamente que a discrepância **não** é
+lida como medida de `x`.
+
+### `docs/AMBIGUIDADE_GEOMETRICA.md` (novo)
+
+"1/4 do comprimento" admite duas leituras não resolvidas pelo texto de ACHADOS: `1/4` do
+comprimento do flutuador (`L=1276,16mm` → `x=319,04mm` → pitch previsto `1,8528°`) ou `1/4` de
+uma cota de convés de `1000mm` (→ `x=250,00mm` → `1,4517°`) — diferença de **27,6% (~28%)**,
+confirmada por `src/predicao.py` com os dois valores de `x`. Todos os scripts hoje usam a leitura
+do flutuador. Registrado como pendente de medição — nenhum dado deste repositório resolve qual
+cota o pad realmente referencia.
+
+### `docs/TRIM_ESTATICO.md` (novo)
+
+Examina se `+5,11°` de trim estático de pitch é explicável pela caixa de hardware
+(`m_caixa=24,37838−21,987=2,39138kg`). Medido, para contexto, o pitch de baseline nos 6 logs:
+varia de `0,33°` a `6,92°` (média `≈3,6°`) — variação de ~20× entre sessões, ela mesma um indício
+de artefato de calibração por sessão, não de trim estrutural fixo. `AHRS_TRIM_Y=−1,96°`, idêntico
+nos 6 logs, pequeno e na direção errada para explicar `+5,11°`. Braço necessário para a caixa
+explicar `5,11°` via o mesmo balanço de torque estático usado em todo o repositório: `d = sin(5,11°)
+× m_usv × GM_L / m_caixa = 2,606m` — **mais de duas vezes o comprimento do flutuador (`L=1,27616m`)
+— fisicamente impossível.** Conclusão: offset de montagem/calibração do AHRS, não a caixa.
+Não afeta nenhum degrau (toda métrica é diferença entre janelas, um viés constante cancela).
+Verificado por busca em todo `scripts/*.py`/`src/*.py`: nenhum script usa atitude absoluta de
+pitch (só diferenças de janela ou `eta=zeros(12)` no início da simulação).
+
+### Escopo desta correção
+
+Só `README.md` (seção 1), `docs/AMBIGUIDADE_GEOMETRICA.md` (novo) e `docs/TRIM_ESTATICO.md` (novo)
+foram alterados. Nada de `src/`, `scripts/*.py`, `results/*`, `baseline_v4/` foi tocado — os itens
+0-5 e 7 da fase anterior continuam válidos como estavam. Nenhum push executado.
+
+## 2026-07-28 — Configuração única em todos os 8 scripts; bug de efeito solo corrigido; transiente de downwash reavaliado
+
+**Decisão da usuária.** A dissertação e o artigo do ICAR são documentos fechados, não serão
+corrigidos — `docs/ERRATA.md` renomeado para `docs/DIVERGENCIA_DISSERTACAO.md` e reenquadrado como
+registro de divergência, não pendência de correção. Toda a validação passa a usar uma única
+configuração: `m_usv=24,37837kg`, `KG=0,1328`, pad `[L/4,B/4,-0,2]`, `m_HUAUV=10,0kg` — o bloqueio
+de `KG` que impedia migrar os 6 scripts pendentes deixa de existir porque a configuração antiga
+(`21,987kg`) não é mais usada por nenhum script.
+
+### Item 1 — `docs/DIVERGENCIA_DISSERTACAO.md`
+
+Renomeado de `docs/ERRATA.md`, aritmética mantida integralmente. Nova seção 0: a diferença de
+massa sozinha (`m_usv` dissertação `21,987kg` vs. este repositório `24,37837kg`, `2,39138kg`,
+~11%) já tornaria os números não comparáveis, antes mesmo do erro geométrico de `GM_T`/`GM_L` já
+quantificado (fatores 5,143×/1,711×, seção 2 do documento, mantidos como diagnóstico histórico
+com `m_usv=21,987kg` isolado, não mais como um alvo a perseguir).
+
+### Item 2 — configuração única nos 8 scripts de simulação
+
+`Analise_de_sensibilidade.py`, `Analise_Sensibilidade_2.0.py`, `Animation.py`,
+`Cenarios_Metodos_Tipos.py`, `Comparação_de_métodos.py`, `Simulação_completa.py` migrados para
+`m_usv=24,37837kg`/`KG=0,1328`/`I_xx,I_yy,I_zz=3,95093/2,24630/5,86435` via `hidro.hidrostatica()`
+(mesmo padrão de `Overlay_SimVsExp.py`/`Validacao_2026.py`), pad `[L/4,B/4,-0,2]` (antes,
+`[0,1,0,05,-0,2]` arbitrário em 4 deles, `[-0,4,0,3,-0,2]` em `Analise_Sensibilidade_2.0.py`).
+`src/README.md` reescrito — o bloqueio de `KG` documentado ali (2026-07-27) não existe mais.
+
+Equilíbrio analítico antes→depois, os 6 scripts convergem todos para o mesmo valor (roll
+`2,120°`, pitch `1,853°`, batendo exatamente com `src/predicao.py` — confirma a migração):
+
+| script(s) | roll antes→depois | pitch antes→depois |
+|---|---|---|
+| Analise_de_sensibilidade, Animation, Comparação_de_métodos, Simulação_completa | `1,378°→2,120°` | `0,671°→1,853°` |
+| Analise_Sensibilidade_2.0 | `8,948°→2,120°` | `2,705°→1,853°` |
+| Cenarios_Metodos_Tipos (Diagonal_Ant) | `7,447°→2,120°` | `2,157°→1,853°` |
+
+**Bug encontrado e corrigido nesta mesma fase, antes de reportar o item 3.** Rodando o cenário
+`Diagonal_Ant` pós-migração, o pico do transiente de decolagem saiu com `RuntimeWarning: overflow
+encountered in scalar power` e um valor não confiável. Achado: `Cenarios_Metodos_Tipos.py` e
+`Comparação_de_métodos.py` computavam `k_ge = 1 + (k_ge_max-1)/(1+(z_relative/(c_ge*R_rotor)))**2`
+sem impedir `z_relative<0` — o denominador `(1+ratio)²` zera em `ratio=-1`, uma singularidade
+genuína. `scripts/Validacao_2026.py` já tinha a correção certa (`z_relative = max(z_huauv-z_deck,
+0.0)`, comentário "Limitar para evitar valores negativos"); os outros 3 scripts com a mesma fórmula
+(`Analise_de_sensibilidade.py`, `Animation.py`, `Simulação_completa.py`) já tinham um guarda
+equivalente (`if z_rel<=0: return k_ge_max`) que evita a singularidade por outro caminho — não
+precisaram de correção. Corrigidos os 2 vulneráveis, mesmo padrão de `Validacao_2026.py`.
+
+### Item 3 (prioridade) — `docs/TRANSIENTE_DOWNWASH.md`
+
+A premissa de picos de 14°/7° na decolagem vinha do bug acima — rodando a versão pré-fase (massa
+antiga, bug presente), o cenário `Diagonal_Ant` reproduz `10,75°`/`5,58°` com o mesmo aviso de
+overflow, confirmando que o número não era confiável. **Corrigido (configuração única, bug
+sanado): pico previsto `3,869°` roll / `4,019°` pitch** (`DOP853`, `rtol=atol=1e-9`, sem avisos).
+
+Comparado ao campo (pico em `[-5,+15]s` de cada evento de `results/tabela_validacao.csv`, nível
+de base removido, excluindo os 2 eventos de manuseio do barco em `00000183.BIN`): mediana
+observada `2,850°` roll / `3,215°` pitch, máximo `6,010°`/`6,565°`. **O modelo corrigido
+superestima a mediana em 1,36× (roll) / 1,25× (pitch)** — moderado, mesma ordem de grandeza do
+viés de 12% já registrado para o degrau estático — e fica **abaixo** do máximo individual
+observado (0,64×/0,61×). A premissa original (14°/7°) seria incompatível por 4,9×/2,2× (mediana).
+Piso ambiente pico-a-pico: `1,805°` roll, `3,130°` pitch — quase igual à mediana observada de
+pitch, reforçando `docs/PODER_DO_TESTE.md` (pitch perto do piso de ruído mesmo numa janela de 20s).
+
+### Itens 4-5 — `results/cenarios.csv`, `docs/CENARIOS_SEGURANCA.md`, figura de fechamento
+
+Perguntado à usuária o limite de segurança (não estabelecido em nenhum lugar do repositório) —
+decisão: derivar um limite físico da geometria, marcado explicitamente como estimativa de
+engenharia não validada. Usado o **ângulo de emersão** (ângulo em que um flutuador perde todo o
+empuxo): `arcsin(calado/(dim/2))` — `12,42°` roll (`dim=s=0,601m`), `5,81°` pitch (`dim=L`).
+
+`scripts/Cenarios_Metodos_Tipos.py` estendido para gravar `results/cenarios.csv` (5 cenários x 2
+fases, `pico`/`equilíbrio` de roll/pitch, `DOP853`). Nenhum dos 10 pares excede o limite; pior
+caso roll `Diagonal_Ant/decolagem` (31% do limite), pior caso pitch `Longitudinal_Fwd/decolagem`
+(69%). `scripts/fig_6_9_cenarios_seguranca.py` (novo): pico por cenário (fase decolagem) x limite
+x pontos experimentais (mesma medida do item 3) sobrepostos — a figura de fechamento do artigo.
+
+### Item 6 — README/RESULTADOS.md
+
+Seção 1 e seção 7 (Limitações) atualizadas: "só 2 dos 8 scripts usam a hidrostática derivada"
+removido, substituído pelo achado do bug de efeito solo + resultado do item 3. Contagens de
+`results/tabela_validacao.csv` corrigidas (25→22 eventos, 19→36 colunas, stale desde a fase
+anterior). `scripts/gerar_resultados_md.py` ganha a seção "Cinco cenários x limite de segurança"
+(lida de `results/cenarios.csv`, nenhum número digitado) e a entrada da `fig_6_9`.
+
+### Item 7 — `baseline_v5/`
+
+`overlay_simvsexp_stdout.txt`, `validacao_2026_stdout.txt`, `metrics_summary.csv` e
+`tabela_validacao.csv` são **byte-idênticos** a `baseline_v4/` — esta fase não tocou
+`src/eventos.py` nem `scripts/gerar_tabela_validacao.py`. `RESULTADOS.md` ganha só a seção de
+cenários e a entrada de figura; resto idêntico. Novo: `cenarios.csv`. `baseline/`, `baseline_v1/`,
+`baseline_v2/`, `baseline_v3/`, `baseline_v4/` não foram apagados nem sobrescritos.
+
+### Escopo desta fase
+
+`docs/DIVERGENCIA_DISSERTACAO.md` (renomeado), os 6 scripts pendentes + `scripts/Cenarios_Metodos_Tipos.py`
+estendido, `scripts/gerar_resultados_md.py`, `src/README.md`, `README.md`, `results/*`,
+`baseline_v5/`, `docs/TRANSIENTE_DOWNWASH.md` (novo), `docs/CENARIOS_SEGURANCA.md` (novo),
+`scripts/fig_6_9_cenarios_seguranca.py` (novo). `src/hydro.py`, `src/predicao.py`, `data/raw/`
+não tocados. Nenhum push executado.

@@ -25,22 +25,29 @@ com ensaios reais.
   hipótese candidata para o desvio de 12%, não uma confirmação — não há medição direta de `s` além
   da cota do desenho.
 
-**Medido, não validado:**
+**Discrepância aberta:**
 
-- **Offset longitudinal do ponto de pouso (`x`)** — entre **~6,8cm** (janela `W=12s`) e **~11,8cm**
-  (janela `W=6s`), contra **31,9cm** (`x=L/4`) assumidos até aqui (`docs/DEGRAU_OU_RAMPA.md`,
-  `docs/DECISOES.md`, 2026-07-28). A diferença entre janelas é o próprio ponto: o sinal de pitch
-  nos eventos centrais é pequeno demais frente ao ruído ambiente (`docs/PODER_DO_TESTE.md`) para
-  produzir uma medida estável — o `x=L/4` usado até esta fase para toda a predição de pitch **foi
-  ele mesmo ajustado contra pitch medido numa janela contaminada por transiente** (a mesma falha
-  metodológica que motivou `docs/DEGRAU_OU_RAMPA.md`), então não tem proveniência independente do
-  próprio dado que deveria confirmar. `x=L/4` está excluído a **~2,7σ** da medida em `W=12s`. Por
-  isso pitch deixou de ser lido como validação do modelo e passou a ser lido como **medida** desse
-  offset — com a ressalva explícita de que a medida em si depende da janela.
+- **Resposta estática de pitch** — a geometria do pad de pouso é fixada (`x=L/4` do flutuador,
+  `y=B/4`, seção 5 de `docs/ACHADOS_AUDITORIA.md`), não ajustada a dado nenhum; com ela,
+  `src/predicao.py` prevê **`1,85°`** (com `x=1/4` do flutuador, `1276mm`) — ou **`1,45°`** se
+  `x` fosse lido como `1/4` de uma cota de convés de `1000mm` em vez do flutuador, uma ambiguidade
+  de leitura registrada, não resolvida, em `docs/AMBIGUIDADE_GEOMETRICA.md` (muda a predição em
+  28%; os scripts hoje usam a leitura do flutuador). Contra isso, o pitch medido nos três eventos
+  centrais é **`0,40° ± 0,54°`** em `W=12s` ou **`0,68° ± 0,76°`** em `W=6s`
+  (`docs/DEGRAU_OU_RAMPA.md`, `docs/JANELAS_POR_CANAL.md`) — **a medida fica de 1,5σ a 2,7σ abaixo
+  da predição de `1,85°`, dependendo da janela.** Sugestivo de uma discrepância real, mas não
+  conclusivo com `n=3`. Três explicações possíveis, **nenhuma testável com os dados atuais**
+  (`docs/TRIM_ESTATICO.md`, `docs/PODER_DO_TESTE.md`): erro em `I_L` (a inércia da linha d'água
+  longitudinal, análogo ao erro de `I_wp` que invalidou o `GM_T` da dissertação — seção 4,
+  ACHADOS); amortecimento longitudinal não identificado (sem decaimento livre limpo nos dados,
+  seção 8 de ACHADOS); ou o sinal simplesmente estar no piso de ruído (SNR marginal,
+  `docs/PODER_DO_TESTE.md`). Esta discrepância **não é lida como medida do offset `x`** — a
+  geometria do pad está fixada, e a discrepância é entre modelo e medida, não entre duas hipóteses
+  de posição de pouso.
 
 **Não validado:** amortecimento (`D_coeffs` — não há decaimento livre limpo nos dados,
 `docs/ACHADOS_AUDITORIA.md` seção 8), Coriolis, acoplamento entre graus de liberdade, efeito de
-solo, heave, surge, sway, yaw, e **a resposta estática de pitch** (motivo acima).
+solo, heave, surge, sway, yaw.
 
 Isto substitui a fase em que `GM_T` era um número digitado cujo próprio commit de introdução
 admitia ter sido "corrigido pelo ensaio" (`docs/CIRCULARIDADE.md`) — o degrau de roll era usado
@@ -66,7 +73,13 @@ O modelo 6-GDL é corpo rígido, `M·ν̇ + C(ν)ν + D(ν)ν + g(η) = τ_HUAUV
 numericamente (`scipy.integrate.solve_ivp`, DOP853) — ver `scripts/Overlay_SimVsExp.py:176-203`.
 Ele existe neste repositório para gerar as figuras de overlay temporal e retrato de fase (seção 6
 de `docs/ACHADOS_AUDITORIA.md`), não para produzir o número de validação — esse vem da predição
-estática, acima.
+estática, acima. **Configuração única desde 2026-07-28**: os oito scripts de simulação usam a
+mesma massa/geometria (`m_usv=24,37837kg`, `KG=0,1328`, pad `[L/4,B/4,-0,2]`) — não há mais duas
+configurações de massa neste repositório. O transiente de downwash com efeito solo na decolagem
+(usado em `scripts/Cenarios_Metodos_Tipos.py`/`results/cenarios.csv`) previa 14°/7° de pico antes
+de um bug de divisão quase por zero na fórmula de efeito solo ser corrigido; corrigido, o pico
+previsto é **3,87° roll / 4,02° pitch** — compatível em ordem de grandeza com o campo
+(`docs/TRANSIENTE_DOWNWASH.md`, superestima a mediana observada em 1,25-1,36×).
 
 ## 2. Requisitos e instalação
 
@@ -94,8 +107,9 @@ python src/hydro.py                          # autoteste: hidrostática vs. docs
 python src/predicao.py                       # autoteste: predições vs. §11
 python scripts/Overlay_SimVsExp.py           # relatório de log único (evento anômalo, seção 7) + results/metrics_overlay.csv
 python scripts/Validacao_2026.py             # 5 cenários x 3 solvers
-python scripts/gerar_tabela_validacao.py     # results/tabela_validacao.csv (25 eventos, 6 logs)
-python scripts/fig_6_1_previsto_vs_medido.py # e fig_6_2 a fig_6_8, mesma forma
+python scripts/gerar_tabela_validacao.py     # results/tabela_validacao.csv (22 eventos, 6 logs)
+python scripts/Cenarios_Metodos_Tipos.py     # results/cenarios.csv (5 cenários x 2 fases x 3 solvers)
+python scripts/fig_6_1_previsto_vs_medido.py # e fig_6_2 a fig_6_9, mesma forma
 python scripts/gerar_resultados_md.py        # results/RESULTADOS.md
 ```
 
@@ -132,9 +146,10 @@ determinável a partir do GPS (fix travado perto de 0°N/0°E, típico de recept
 **`GM_T`/`GM_L`/`A_wp` deixaram de ser identificados a partir do ensaio.** São derivados de
 `src/hydro.py` a partir de geometria do desenho técnico (`[DESENHO]`) e massa/CG do CAD
 (`[DISSERTAÇÃO]`/`[CALCULADO]`) — nenhuma dependência de `data/raw/`. Isso resolve a circularidade
-central registrada em `docs/CIRCULARIDADE.md` para `scripts/Overlay_SimVsExp.py` e
-`scripts/Validacao_2026.py`, os dois scripts em que a substituição foi aplicada (ver seção 7 sobre
-por que só esses dois).
+central registrada em `docs/CIRCULARIDADE.md`. **Desde 2026-07-28, os oito scripts de simulação
+usam esta mesma derivação**, com uma única configuração de massa/geometria em todos
+(`m_usv=24,37837kg`, `KG=0,1328` — `docs/DECISOES.md`); nenhum script contém `GM_T`, `GM_L`,
+`A_wp` ou `I_wp` como constante digitada.
 
 **Duas circularidades permanecem, registradas em `INVARIANTES.md`:**
 
@@ -160,7 +175,7 @@ por que só esses dois).
 
 **Arquivos de saída** (correção da violação registrada em `INVARIANTES.md`/fase anterior):
 `results/metrics_overlay.csv` (métricas do evento único de `Overlay_SimVsExp.py`, gravado por
-`scripts/Overlay_SimVsExp.py`) e `results/tabela_validacao.csv` (25 eventos, 19 colunas, gravado
+`scripts/Overlay_SimVsExp.py`) e `results/tabela_validacao.csv` (22 eventos, 36 colunas, gravado
 por `scripts/gerar_tabela_validacao.py`). `results/RESULTADOS.md` é gerado por
 `scripts/gerar_resultados_md.py` — nenhum número ali é digitado. `baseline/metrics_summary.csv`
 foi substituído pela saída real do script (era transcrito à mão antes; comparação sem diferença
@@ -168,14 +183,15 @@ numérica, ver `docs/DECISOES.md`).
 
 ## 7. Limitações
 
-- **Só 2 dos 8 scripts de simulação usam a hidrostática derivada.** `scripts/Overlay_SimVsExp.py`
-  e `scripts/Validacao_2026.py` (`m_usv=24,37838` kg, a massa para a qual há um `KG` validado — ver
-  `docs/ACHADOS_AUDITORIA.md` seção 3). Os outros 6 (`Analise_de_sensibilidade.py`,
-  `Analise_Sensibilidade_2.0.py`, `Animation.py`, `Cenarios_Metodos_Tipos.py`,
-  `Comparação_de_métodos.py`, `Simulação_completa.py`) usam `m_usv=21,987` kg — uma configuração
-  de carga anterior, sem `KG` validado — e continuam com `GM_T`/`GM_L`/`A_wp` digitados. Não
-  corrigido: fabricar um `KG` para essa configuração não teria proveniência física
-  (`docs/DECISOES.md`, 2026-07-27).
+- **Bug de efeito solo corrigido em 2 dos 8 scripts (2026-07-28).**
+  `scripts/Cenarios_Metodos_Tipos.py` e `scripts/Comparação_de_métodos.py` computavam o
+  coeficiente de amplificação por efeito solo sem impedir `z_relative<0`, o que produz uma
+  singularidade (divisão por zero) durante o transiente de decolagem — a premissa de que o modelo
+  previa picos de "14° em roll e 7° em pitch" na decolagem vinha desse bug, não de uma previsão
+  física válida. Corrigido (mesmo padrão já presente em `scripts/Validacao_2026.py`); o pico
+  corrigido é **3,87° em roll e 4,02° em pitch** (`docs/TRANSIENTE_DOWNWASH.md`), compatível em
+  ordem de grandeza com o campo (superestima a mediana observada em 1,25-1,36×, abaixo do máximo
+  individual observado).
 - **Dois eventos anômalos, item aberto.** `00000180.BIN` t=66,8s (roll +3,23°) e `00000183.BIN`
   t≈375s (roll +3,37°) implicam excentricidade de 38,9 cm contra os 25,0 cm nominais — razão 1,56.
   Hipóteses não resolvidas (`docs/ACHADOS_AUDITORIA.md` item 10): posição de pouso mais externa
@@ -190,7 +206,7 @@ numérica, ver `docs/DECISOES.md`).
   dependem desse log.
 - **Amortecimento é o único parâmetro sem derivação independente** (seção 5).
 - **Estimador de período por evento é ruidoso.** `scripts/gerar_tabela_validacao.py` retorna `NaN`
-  para a maioria dos 25 eventos, inclusive o principal — não há decaimento livre limpo nos dados
+  para a maioria dos 22 eventos, inclusive o principal — não há decaimento livre limpo nos dados
   (seção 8 do documento-fonte). O número de período validado (0,604s previsto vs. 0,580s medido,
   4%) é uma referência única, não reproduzida pelo estimador em lote.
 - **Agregado dos eventos automáticos é ruidoso** — inclui o evento de +43,47° (recolhimento do
@@ -219,8 +235,8 @@ classificados CONFIRMA em `results/tabela_validacao.csv`, não para os dois anô
 data/raw/        Seis .BIN do ArduRover. Imutáveis (ver INVARIANTES.md).
 data/processed/  Derivados regeneráveis. Vazio hoje.
 src/             hydro.py, predicao.py, eventos.py — ver src/README.md.
-scripts/         Entrypoints: 8 scripts de simulação, gerar_tabela_validacao.py,
-                 gerar_resultados_md.py, fig_6_1..8 (uma figura por script).
+scripts/         Entrypoints: 8 scripts de simulação (config única, seção 1), gerar_tabela_validacao.py,
+                 gerar_resultados_md.py, fig_6_1..9 (uma figura por script).
 results/         Saídas geradas (CSV, MD, PDF). Regenerado a cada execução, gitignored.
 baseline/        Saídas numéricas congeladas para comparação (tag baseline-pre-cleanup).
 docs/            ACHADOS_AUDITORIA (base factual desta fase), REPRO_LOG, INVENTARIO_LOGS,

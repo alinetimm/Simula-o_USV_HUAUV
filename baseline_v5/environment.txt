@@ -1,0 +1,28 @@
+Baseline v5 capturado em: 2026-07-28
+Commit auditado: configuração única de massa/geometria em todos os 8 scripts de simulação;
+correção do bug de efeito solo em 2 deles; docs/TRANSIENTE_DOWNWASH.md; results/cenarios.csv
+e figura de fechamento (docs/DECISOES.md).
+
+Diferença em relação a baseline_v4/: `overlay_simvsexp_stdout.txt`, `validacao_2026_stdout.txt`,
+`metrics_summary.csv` e `tabela_validacao.csv` são BYTE-IDÊNTICOS a baseline_v4/ — esta fase não
+tocou src/eventos.py nem scripts/gerar_tabela_validacao.py, só os 6 scripts de simulação
+pendentes (migrados para m_usv=24,37837kg/KG=0,1328/hydro.py, pad [L/4,B/4,-0,2]) e
+scripts/Overlay_SimVsExp.py (só a assinatura de detect_event, numa fase anterior — não mudou
+nesta). `RESULTADOS.md` ganha só a seção "Cinco cenários x limite de segurança" e a entrada da
+fig_6_9 — resto idêntico. Novo: `cenarios.csv` (results/cenarios.csv,
+scripts/Cenarios_Metodos_Tipos.py, 5 cenários x 2 fases).
+
+Ambiente (venv limpo, não commitado):
+  python: 3.10.12
+  numpy: 2.2.6
+  scipy: 1.15.3
+  matplotlib: 3.10.9
+  pymavlink: 2.4.49
+
+Gerado por:
+  Overlay_SimVsExp.py              -> overlay_simvsexp_stdout.txt
+  Validacao_2026.py                -> validacao_2026_stdout.txt
+  gerar_tabela_validacao.py        -> tabela_validacao.csv
+  Cenarios_Metodos_Tipos.py        -> cenarios.csv
+  gerar_resultados_md.py           -> RESULTADOS.md
+  Overlay_SimVsExp.py (write_metrics_csv) -> metrics_summary.csv

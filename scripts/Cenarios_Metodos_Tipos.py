@@ -2,19 +2,37 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
 import os
+import sys
 import time
+import csv
 
-m_usv = 21.987
-I_xx_cad, I_yy_cad, I_zz_cad = 3.450, 2.124, 5.317
-L, B, H = 1.276, 1.000, 0.2993
-GM_T = 0.603
-GM_L = 2.65
-diam_casco = 0.20
-A_wp = 2 * L * diam_casco
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(SCRIPT_DIR)
+RESULTS_DIR = os.path.join(REPO_ROOT, 'results')
+sys.path.insert(0, os.path.join(REPO_ROOT, 'src'))
+from hydro import hidrostatica
+
+# Configuração única de massa/geometria (docs/DECISOES.md, 2026-07-28):
+# m_usv=24,37837kg (com a caixa de hardware, o único KG medido), KG=0,1328.
+# GM_T, GM_L, A_wp: derivados da geometria do casco via src/hydro.py.
+m_usv = 24.37837
+I_xx_cad, I_yy_cad, I_zz_cad = 3.95093, 2.24630, 5.86435
+L, B, H = 1.27616, 1.000, 0.2993
 
 m_HUAUV = 10.0
 g = 9.81
 rho_water = 1025
+_hid = hidrostatica(m=m_usv, rho=rho_water, L=L, s=0.601, d=0.220, KG=0.1328)
+GM_T, GM_L, A_wp = _hid['GM_T'], _hid['GM_L'], _hid['A_wp']
+
+# Limite de referência físico (ESTIMATIVA DE ENGENHARIA, não validada pela
+# usuária — docs/CENARIOS_SEGURANCA.md): ângulo em que um dos flutuadores
+# perde todo o empuxo (emerge por completo). Rotação em torno do eixo em
+# t=0 (waterline central): o ponto a meia-separação/meio-comprimento sobe
+# `(dim/2)*sin(ang)`; ele perde empuxo quando essa subida iguala o calado.
+_S_FLUTUADORES = 0.601
+ANGULO_EMERSAO_ROLL_DEG = np.degrees(np.arcsin(_hid['calado'] / (_S_FLUTUADORES / 2)))
+ANGULO_EMERSAO_PITCH_DEG = np.degrees(np.arcsin(_hid['calado'] / (L / 2)))
 
 n_rotors = 4
 R_rotor = 0.17
@@ -108,8 +126,11 @@ def get_huauv_forces(t, s_usv, params):
         z_huauv = 1.0
         thrust = params['m_HUAUV'] * params['g']
     
-    z_relative = z_huauv - z_deck
-    
+    # Limitado a >=0: evita a singularidade de k_ge em z_relative=-c_ge*R_rotor
+    # (o denominador (1+ratio)**2 zera ali) — mesma correção já presente em
+    # scripts/Validacao_2026.py. Bug pré-existente, não introduzido nesta fase.
+    z_relative = max(z_huauv - z_deck, 0.0)
+
     if thrust > 0:
         if z_relative < (5 * params['R_rotor']):
             k_ge = 1 + (params['k_ge_max'] - 1) / (1 + (z_relative / (params['c_ge'] * params['R_rotor'])))**2
@@ -237,13 +258,16 @@ if __name__ == "__main__":
 
     print(f"Iniciando simulações para {len(landing_scenarios)} cenários...")
 
+    linhas_csv = []
+    FASES = {'pouso': (0.0, 9.0), 'decolagem': (9.0, 15.0)}
+
     for scenario_name, pos_vector in landing_scenarios.items():
         print(f"\n>>> Simulando Cenário: {scenario_name} (Pos: {pos_vector})")
         current_params = base_params.copy(); current_params['r_pad'] = pos_vector
         current_scenario_results = {}
-        
+
         display_name = scenario_display_names.get(scenario_name, scenario_name)
-        
+
         for method in methods_to_compare:
             print(f"   |-- Solver: {method}", end=" ")
             start_time = time.time()
@@ -254,13 +278,47 @@ if __name__ == "__main__":
 
         print(f"   |-- Gerando gráficos...")
         safe_name = scenario_name.replace(" ", "_")
-        create_comparison_plot(current_scenario_results, t_plot_land, 'linear_positions', 
+        create_comparison_plot(current_scenario_results, t_plot_land, 'linear_positions',
                              f'{display_name}: ', f'{safe_name}_LinearPos_Landing.pdf')
-        create_comparison_plot(current_scenario_results, t_plot_land, 'angular_positions', 
+        create_comparison_plot(current_scenario_results, t_plot_land, 'angular_positions',
                              f'{display_name}: ', f'{safe_name}_AngularPos_Landing.pdf')
-        create_comparison_plot(current_scenario_results, t_plot_takeoff, 'linear_positions', 
+        create_comparison_plot(current_scenario_results, t_plot_takeoff, 'linear_positions',
                              f'{display_name}: ', f'{safe_name}_LinearPos_Takeoff.pdf')
-        create_comparison_plot(current_scenario_results, t_plot_takeoff, 'angular_positions', 
+        create_comparison_plot(current_scenario_results, t_plot_takeoff, 'angular_positions',
                              f'{display_name}: ', f'{safe_name}_AngularPos_Takeoff.pdf')
+
+        # --- results/cenarios.csv: pico e equilíbrio por fase, solver DOP853 ---
+        print(f"   |-- Extraindo pico/equilíbrio por fase (DOP853)...")
+        sol_ref = current_scenario_results['DOP853']['solution']
+        for fase_nome, (t0, t1) in FASES.items():
+            t_fino = np.linspace(t0, t1, int((t1 - t0) * 10000))
+            estado = sol_ref.sol(t_fino)
+            roll_deg = np.degrees(estado[3])
+            pitch_deg = np.degrees(estado[4])
+            pico_roll = float(np.abs(roll_deg).max())
+            pico_pitch = float(np.abs(pitch_deg).max())
+            eq_roll = float(roll_deg[-1])
+            eq_pitch = float(pitch_deg[-1])
+            linhas_csv.append(dict(
+                cenario=scenario_name, fase=fase_nome,
+                pico_roll_deg=round(pico_roll, 4), pico_pitch_deg=round(pico_pitch, 4),
+                equilibrio_roll_deg=round(eq_roll, 4), equilibrio_pitch_deg=round(eq_pitch, 4),
+                limite_seguranca_roll_deg=round(ANGULO_EMERSAO_ROLL_DEG, 4),
+                limite_seguranca_pitch_deg=round(ANGULO_EMERSAO_PITCH_DEG, 4),
+                razao_pico_limite_roll=round(pico_roll / ANGULO_EMERSAO_ROLL_DEG, 4),
+                razao_pico_limite_pitch=round(pico_pitch / ANGULO_EMERSAO_PITCH_DEG, 4),
+                dentro_do_limite=(pico_roll < ANGULO_EMERSAO_ROLL_DEG) and (pico_pitch < ANGULO_EMERSAO_PITCH_DEG),
+            ))
+
+    csv_path = os.path.join(RESULTS_DIR, 'cenarios.csv')
+    with open(csv_path, 'w', newline='') as f:
+        cols = ['cenario', 'fase', 'pico_roll_deg', 'pico_pitch_deg',
+                'equilibrio_roll_deg', 'equilibrio_pitch_deg',
+                'limite_seguranca_roll_deg', 'limite_seguranca_pitch_deg',
+                'razao_pico_limite_roll', 'razao_pico_limite_pitch', 'dentro_do_limite']
+        w = csv.DictWriter(f, fieldnames=cols)
+        w.writeheader()
+        w.writerows(linhas_csv)
+    print(f"\n -> {csv_path}  ({len(linhas_csv)} linhas)")
 
     print("\nProcesso concluído.")

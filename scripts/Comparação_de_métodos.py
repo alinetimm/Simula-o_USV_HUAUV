@@ -3,22 +3,29 @@ import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
 import time
 import os
+import sys
 
-m_usv = 21.987
-I_xx_cad, I_yy_cad, I_zz_cad = 3.450, 2.124, 5.317
-L, B, H = 1.276, 1.000, 0.2993
-GM_T = 0.65
-GM_L = 2.67
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, os.path.join(REPO_ROOT, 'src'))
+from hydro import hidrostatica
+
+# Configuração única de massa/geometria (docs/DECISOES.md, 2026-07-28):
+# m_usv=24,37837kg (com a caixa de hardware, o único KG medido), KG=0,1328.
+# GM_T, GM_L, A_wp: derivados da geometria do casco via src/hydro.py.
+m_usv = 24.37837
+I_xx_cad, I_yy_cad, I_zz_cad = 3.95093, 2.24630, 5.86435
+L, B, H = 1.27616, 1.000, 0.2993
 m_HUAUV = 10.0
-r_pad = np.array([0.1, 0.05, -0.2])
+r_pad = np.array([L / 4, B / 4, -0.2])
 g = 9.81
 rho_water = 1025
 n_rotors = 4
 R_rotor = 0.17
 k_ge_max = 1.8
 c_ge = 1.0
-diam_casco = 0.20
-A_wp = 2 * L * diam_casco
+_hid = hidrostatica(m=m_usv, rho=rho_water, L=L, s=0.601, d=0.220, KG=0.1328)
+GM_T, GM_L, A_wp = _hid['GM_T'], _hid['GM_L'], _hid['A_wp']
 LAND_START, LAND_DURATION = 2.0, 1.5
 TAKEOFF_START, SPIKE_DURATION, LIFTOFF_DURATION = 10.0, 0.5, 0.3
 MAX_THRUST_FACTOR = 1.4
@@ -59,7 +66,10 @@ def get_huauv_forces(t, s_usv, params):
     elif t<spike_end: z_huauv=0.0; progress=(t-TAKEOFF_START)/SPIKE_DURATION; thrust=params['m_HUAUV']*params['g']*(1+progress*(MAX_THRUST_FACTOR-1))
     elif t<liftoff_end: progress=(t-spike_end)/LIFTOFF_DURATION; z_huauv=1.0*progress; thrust=params['m_HUAUV']*params['g']*MAX_THRUST_FACTOR
     else: z_huauv=1.0; thrust=params['m_HUAUV']*params['g']
-    z_relative = z_huauv-z_deck
+    # Limitado a >=0: evita a singularidade de k_ge em z_relative=-c_ge*R_rotor
+    # (o denominador (1+ratio)**2 zera ali) — mesma correção ja presente em
+    # scripts/Validacao_2026.py. Bug pre-existente, nao introduzido nesta fase.
+    z_relative = max(z_huauv-z_deck, 0.0)
     if thrust > 0 and z_relative < (5*params['R_rotor']):
         k_ge = 1+(params['k_ge_max']-1)/(1+(z_relative/(params['c_ge']*params['R_rotor'])))**2
         F_downwash = k_ge*thrust
