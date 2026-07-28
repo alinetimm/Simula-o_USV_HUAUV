@@ -463,3 +463,53 @@ dois scripts de apoio (`degrau_ou_rampa3.py`, `razao_test.py`) rodaram em scratc
 repositório — não versionados nesta fase; ao formalizar a próxima fase (adicionar a classificação
 como coluna da tabela, pendente de aprovação explícita do usuário), essa lógica deve ser promovida
 a um módulo versionado com saída gravada em arquivo, não transcrita à mão.
+
+## 2026-07-28 — `τ` do ruído ambiente medido por autocorrelação: veredito de pitch muda, fase parada no item 1
+
+**Contexto.** Uma fase de sete itens foi solicitada (regenerar `results/tabela_validacao.csv` com
+a amplitude medida na janela correta, separar em `src/eventos.py` a janela de discriminação
+degrau-vs-rampa da janela de amplitude, corrigir o termo de massa nos 6 scripts pendentes,
+`docs/ERRATA.md`, reescrever a seção 1 do README, regenerar figuras/baseline_v4). O item 1 tinha
+prioridade e uma condição de parada explícita: se o `τ` usado em `docs/PODER_DO_TESTE.md`
+(`τ_pitch=7,69s`, derivado de `1/f_pico` de uma FFT no docstring de `scripts/Validacao_2026.py`)
+fosse recalculado empiricamente e o piso de discriminação do pitch caísse abaixo do degrau previsto
+(1,85°), a fase para no item 1 para reavaliação, sem prosseguir aos itens 2-7.
+
+**Por que o `τ` antigo era inválido.** A FFT citada foi calculada "sobre a baseline pré-pouso" —
+a janela quiescente de `00000180.BIN`, que `docs/ACHADOS_AUDITORIA.md` seção 8 já registra ter
+apenas 8,7s, insuficiente para resolver um pico perto de 0,13 Hz (resolução espectral `1/8,7≈0,115
+Hz` — o próprio pico fica a uma distância da origem menor que um bin).
+
+**Medição nova (`docs/TAU_EMPIRICO.md`).** Autocorrelação direta (não espectral) em 105,8s de
+trechos sem evento de `00000183.BIN` (o log mais longo, 434s), cada trecho com 10s de folga em
+relação ao evento mais próximo. Dois estimadores: `τ_e` (atraso onde a autocorrelação cai a `1/e`)
+e `τ_int` (integral da autocorrelação até o primeiro cruzamento de zero). Resultado: `τ_e_roll` =
+2,590s, `τ_e_pitch` = 2,934s; `τ_int_roll` = 2,042s, `τ_int_pitch` = 2,367s — **cerca de metade**
+do valor espectral antigo nos dois canais.
+
+**Impacto em `docs/PODER_DO_TESTE.md` (revisão 2).** Com `σ` inalterado (0,520°/0,769°, seção 8
+ACHADOS) e o `τ` novo, o piso de discriminação de pitch em `W=12s`, `k=3` cai de 2,612° (`τ`
+antigo, acima do previsto 1,85° — não discriminável) para 1,613° (`τ_e`) ou 1,449° (`τ_int`),
+**abaixo** do previsto — discriminável em princípio. O SNR teórico em `W=12s` sobe de 2,12 para
+3,44-3,83. **O veredito muda com os dois estimadores**, então a condição de parada do item 1 foi
+acionada.
+
+**O que não muda.** Em `W=6s` — a única janela válida para amplitude, dado que `W=12s` mistura
+deriva de yaw pós-evento (seção 8, ACHADOS: 17° em `DRIFT_WIN` contra 3° em `FAST_WIN`) — o piso de
+pitch continua acima do previsto (2,281° `τ_e`, 2,049° `τ_int`) — pitch continua não discriminável
+na janela que efetivamente mede amplitude. A classificação empírica por evento em
+`docs/DEGRAU_OU_RAMPA.md` (`SNR=|delta(W=6)|/σ`, os três eventos centrais de pitch em 0,8-1,0)
+também não muda — não dependia de `τ`, usa `σ` bruto, não `SE(delta)` propagado.
+
+**Leitura**: a alegação anterior ("pitch indiscriminável por construção, em qualquer largura,
+mesmo em princípio") não se sustenta — a leitura correta é mais restrita: o degrau de pitch
+previsto teria sinal suficiente numa janela larga (12s), mas essa é a janela contaminada por
+deriva, não a de amplitude. Isso tem consequência potencial para a seção 1 do README (item 6 da
+fase, pendente) e para o desenho da classificação por evento (que usa `σ` bruto em vez de
+`SE(delta)` propagado por `τ` — um desenho mais permissivo poderia mudar a classificação dos dois
+canais, não só pitch). Ambos ficam para decisão do usuário.
+
+**Escopo desta fase (parcial, parada no item 1).** Só `docs/TAU_EMPIRICO.md` (novo) e
+`docs/PODER_DO_TESTE.md` (revisão 2) foram alterados. `src/eventos.py`,
+`results/tabela_validacao.csv`, os 6 scripts pendentes, as figuras e o README **não foram
+tocados** — itens 2-7 aguardam decisão do usuário sobre a mudança de veredito do item 1.
