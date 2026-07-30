@@ -279,13 +279,13 @@ if __name__ == "__main__":
         print(f"   |-- Gerando gráficos...")
         safe_name = scenario_name.replace(" ", "_")
         create_comparison_plot(current_scenario_results, t_plot_land, 'linear_positions',
-                             f'{display_name}: ', f'{safe_name}_LinearPos_Landing.pdf')
+                             f'{display_name}: ', os.path.join(RESULTS_DIR, f'{safe_name}_LinearPos_Landing.pdf'))
         create_comparison_plot(current_scenario_results, t_plot_land, 'angular_positions',
-                             f'{display_name}: ', f'{safe_name}_AngularPos_Landing.pdf')
+                             f'{display_name}: ', os.path.join(RESULTS_DIR, f'{safe_name}_AngularPos_Landing.pdf'))
         create_comparison_plot(current_scenario_results, t_plot_takeoff, 'linear_positions',
-                             f'{display_name}: ', f'{safe_name}_LinearPos_Takeoff.pdf')
+                             f'{display_name}: ', os.path.join(RESULTS_DIR, f'{safe_name}_LinearPos_Takeoff.pdf'))
         create_comparison_plot(current_scenario_results, t_plot_takeoff, 'angular_positions',
-                             f'{display_name}: ', f'{safe_name}_AngularPos_Takeoff.pdf')
+                             f'{display_name}: ', os.path.join(RESULTS_DIR, f'{safe_name}_AngularPos_Takeoff.pdf'))
 
         # --- results/cenarios.csv: pico e equilíbrio por fase, solver DOP853 ---
         print(f"   |-- Extraindo pico/equilíbrio por fase (DOP853)...")

@@ -1,83 +1,33 @@
 # Degrau ou rampa? — metodologia corrigida (gap=4,0s, janelas simétricas)
 
-Este documento substitui integralmente a versão anterior (commit `de710b5`),
-invalidada pelo usuário: `docs/ACHADOS_AUDITORIA.md` seção 13.1 especificava
-`gap=1,0s` e pares de janela `(4, 2,5)`, `(8, 5)`, `(16, 10)`, deixando apenas
-1,5s de dado após o evento na janela mais estreita. O período natural de roll
-é 0,604s (seção 5, ACHADOS); a acomodação a 5% de um sistema de segunda ordem
-com esse período leva de **1,9s** (`ζ=0,15`) a **5,8s** (`ζ=0,05`). A janela
-estreita media o transiente, não o nível assentado — por isso `|delta|`
-crescia da janela estreita para a larga mesmo em cima de um degrau
-verdadeiro, e por isso 17 dos 18 veredictos RAMPA da versão anterior
-dispararam só por causa da janela estreita não cobrir a acomodação. Nenhuma
-das duas leituras oferecidas naquele relatório era válida.
+Este documento substitui integralmente a versão anterior (commit `de710b5`), invalidada pelo usuário: `docs/ACHADOS_AUDITORIA.md` seção 13.1 especificava `gap=1,0s` e pares de janela `(4, 2,5)`, `(8, 5)`, `(16, 10)`, deixando apenas 1,5s de dado após o evento na janela mais estreita. O período natural de roll é 0,604s (seção 5, ACHADOS); a acomodação a 5% de um sistema de segunda ordem com esse período leva de **1,9s** (`ζ=0,15`) a **5,8s** (`ζ=0,05`). A janela estreita media o transiente, não o nível assentado — por isso `|delta|` crescia da janela estreita para a larga mesmo em cima de um degrau verdadeiro, e por isso 17 dos 18 veredictos RAMPA da versão anterior dispararam só por causa da janela estreita não cobrir a acomodação. Nenhuma das duas leituras oferecidas naquele relatório era válida.
 
-Este documento é puramente diagnóstico: **não altera `src/eventos.py`, a
-tabela nem as figuras.**
+Este documento é puramente diagnóstico: **não altera `src/eventos.py`, a tabela nem as figuras.**
 
-**Atualização 2026-07-28 (`docs/DECISOES.md`)**: duas mudanças, cobertas na
-seção 7 abaixo. (a) O SNR usado na classificação trocou de `σ` bruto para
-`SE(delta)=σ√(2τ/W)`, com `τ` medido por autocorrelação
-(`docs/TAU_EMPIRICO.md`) — nenhum veredito dos 26 eventos classificáveis
-mudou, verificado evento a evento, não assumido. (b) A janela de
-**amplitude** (não a de discriminação, que continua `W=6/W=12` para os dois
-canais neste documento) passou a ser específica por canal — roll `W=6s`,
-pitch `W=12s` (`docs/JANELAS_POR_CANAL.md`) — implementada em
-`src/eventos.py` e refletida em `results/tabela_validacao.csv`, que agora é
-a fonte oficial de amplitude por evento, não a tabela da seção 3 abaixo (que
-continua válida como diagnóstico de discriminação degrau-vs-rampa, com `W`
-igual para os dois canais por desenho).
+**Atualização 2026-07-28 (`docs/DECISOES.md`)**: duas mudanças, cobertas na seção 7 abaixo. (a) O SNR usado na classificação trocou de `σ` bruto para `SE(delta)=σ√(2τ/W)`, com `τ` medido por autocorrelação (`docs/TAU_EMPIRICO.md`) — nenhum veredito dos 26 eventos classificáveis mudou, verificado evento a evento, não assumido. (b) A janela de **amplitude** (não a de discriminação, que continua `W=6/W=12` para os dois canais neste documento) passou a ser específica por canal — roll `W=6s`, pitch `W=12s` (`docs/JANELAS_POR_CANAL.md`) — implementada em `src/eventos.py` e refletida em `results/tabela_validacao.csv`, que agora é a fonte oficial de amplitude por evento, não a tabela da seção 3 abaixo (que continua válida como diagnóstico de discriminação degrau-vs-rampa, com `W` igual para os dois canais por desenho).
 
 ## 1. Metodologia
 
-- **Gap = 4,0s** de cada lado do evento — exclui a subida abrupta do degrau
-  (que dura frações de segundo a poucos segundos nos eventos observados).
-  É a **largura da janela**, não o gap, que precisa ultrapassar o tempo de
-  acomodação para medir o nível assentado.
-- **Janelas simétricas W = 3, 6 e 12s** dos dois lados do evento:
-  antes = `[tc-gap-W, tc-gap)`, depois = `(tc+gap, tc+gap+W]`.
-  `W=12s` ultrapassa com folga até o pior caso de acomodação (5,8s, `ζ=0,05`).
-  `W=6s` cobre amortecimento moderado (`ζ≈0,10`) mas não o pior caso. `W=3s`
-  ainda captura parte do transiente na maioria dos cenários de amortecimento
-  — serve de contraste, não de medida confiável isolada.
-- **Delta** = mediana do sinal suavizado (`uniform_filter1d`, janela 25
-  amostras) na janela depois, menos mediana na janela antes.
-- **Inclinações** ajustadas por `np.polyfit` grau 1, separadamente nas
-  janelas antes e depois, sempre em `W=12s` (a mais larga disponível — usar a
-  mesma largura nas duas pontas evita comparar inclinações medidas em
-  intervalos de tamanhos diferentes).
-- **SEM_JANELA_SUFICIENTE**: quando o log não comporta `W=12s` simétrico a
-  partir do gap (evento perto do início/fim do log, ou perto de outro
-  evento), o evento é reportado com o maior `W` que efetivamente coube — os
-  deltas maiores nunca são extrapolados a partir de dados que não existem.
+- **Gap = 4,0s** de cada lado do evento — exclui a subida abrupta do degrau (que dura frações de segundo a poucos segundos nos eventos observados). É a **largura da janela**, não o gap, que precisa ultrapassar o tempo de acomodação para medir o nível assentado.
+- **Janelas simétricas W = 3, 6 e 12s** dos dois lados do evento: antes = `[tc-gap-W, tc-gap)`, depois = `(tc+gap, tc+gap+W]`. `W=12s` ultrapassa com folga até o pior caso de acomodação (5,8s, `ζ=0,05`). `W=6s` cobre amortecimento moderado (`ζ≈0,10`) mas não o pior caso. `W=3s` ainda captura parte do transiente na maioria dos cenários de amortecimento — serve de contraste, não de medida confiável isolada.
+- **Delta** = mediana do sinal suavizado (`uniform_filter1d`, janela 25 amostras) na janela depois, menos mediana na janela antes.
+- **Inclinações** ajustadas por `np.polyfit` grau 1, separadamente nas janelas antes e depois, sempre em `W=12s` (a mais larga disponível — usar a mesma largura nas duas pontas evita comparar inclinações medidas em intervalos de tamanhos diferentes).
+- **SEM_JANELA_SUFICIENTE**: quando o log não comporta `W=12s` simétrico a partir do gap (evento perto do início/fim do log, ou perto de outro evento), o evento é reportado com o maior `W` que efetivamente coube — os deltas maiores nunca são extrapolados a partir de dados que não existem.
 
 ## 2. Classificação (ordem de precedência)
 
-1. **INDISCRIMINAVEL** — `SNR = |delta(W=6)| / σ_canal < 3,0`. O teste não
-   tem poder estatístico neste nível de ruído; não é classificado como rampa
-   nem como degrau.
-2. **RAMPA** — `|delta|` cresce mais de 60% de `W=6` para `W=12` **E** as
-   duas inclinações ajustadas em `W=12` superam 0,1°/s **E** têm o mesmo
-   sinal.
-3. **DEGRAU** — `|delta|` varia menos de 25% entre `W=6` e `W=12` **E** as
-   duas inclinações em `W=12` ficam abaixo de 0,1°/s em módulo.
+1. **INDISCRIMINAVEL** — `SNR = |delta(W=6)| / σ_canal < 3,0`. O teste não tem poder estatístico neste nível de ruído; não é classificado como rampa nem como degrau.
+2. **RAMPA** — `|delta|` cresce mais de 60% de `W=6` para `W=12` **E** as duas inclinações ajustadas em `W=12` superam 0,1°/s **E** têm o mesmo sinal.
+3. **DEGRAU** — `|delta|` varia menos de 25% entre `W=6` e `W=12` **E** as duas inclinações em `W=12` ficam abaixo de 0,1°/s em módulo.
 4. **AMBIGUO** — o resto.
 
-`σ_roll = 0,520°`, `σ_pitch = 0,769°` (seção 8, ACHADOS). SNR usa
-`delta(W=6)` porque é a menor janela em que a acomodação de amortecimento
-moderado já terminou; ainda assim o SNR é reportado ao lado de cada veredito
-para que a leitura não dependa dessa escolha às cegas.
+`σ_roll = 0,520°`, `σ_pitch = 0,769°` (seção 8, ACHADOS). SNR usa `delta(W=6)` porque é a menor janela em que a acomodação de amortecimento moderado já terminou; ainda assim o SNR é reportado ao lado de cada veredito para que a leitura não dependa dessa escolha às cegas.
 
-**Decisões de projeto não fixadas explicitamente pelo usuário, registradas
-aqui**: (a) as inclinações usadas nos testes de RAMPA/DEGRAU são sempre as de
-`W=12` (a mais larga disponível, mais robusta a ruído de curto prazo);
-(b) o SNR usa `delta(W=6)`, não `delta(W=12)` nem `delta(W=3)`.
+**Decisões de projeto não fixadas explicitamente pelo usuário, registradas aqui**: (a) as inclinações usadas nos testes de RAMPA/DEGRAU são sempre as de `W=12` (a mais larga disponível, mais robusta a ruído de curto prazo); (b) o SNR usa `delta(W=6)`, não `delta(W=12)` nem `delta(W=3)`.
 
 ## 3. Tabela completa — 38 eventos (largura de janela)
 
-Cada canal é avaliado no **seu próprio instante** detectado por
-`detectar_degraus` (não no instante médio pareado), reproduzindo exatamente o
-método de `results/tabela_validacao.csv`.
+Cada canal é avaliado no **seu próprio instante** detectado por `detectar_degraus` (não no instante médio pareado), reproduzindo exatamente o método de `results/tabela_validacao.csv`.
 
 | log | canal | tc (s) | Wmax (s) | Δ(W=3) | Δ(W=6) | Δ(W=12) | incl.antes(W=12) | incl.depois(W=12) | SNR | Classificação |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -120,29 +70,17 @@ método de `results/tabela_validacao.csv`.
 | 183 | pitch | 685,7 | 12,0 | +3,25 | +2,90 | +0,75  | -0,245 | -0,126 | 3,8  | AMBIGUO |
 | 183 | pitch | 738,3 | 1,4  | —     | —     | —      | —      | —      | n/d  | SEM_JANELA_SUFICIENTE (Wmax=1,4s) |
 
-**Contagens**: DEGRAU 2/38, AMBIGUO 11/38, INDISCRIMINAVEL 13/38,
-SEM_JANELA_SUFICIENTE 12/38. **Nenhum evento é classificado RAMPA** sob a
-metodologia corrigida — a categoria RAMPA da versão anterior era inteiramente
-um artefato da janela curta, exatamente como o usuário diagnosticou.
+**Contagens**: DEGRAU 2/38, AMBIGUO 11/38, INDISCRIMINAVEL 13/38, SEM_JANELA_SUFICIENTE 12/38. **Nenhum evento é classificado RAMPA** sob a metodologia corrigida — a categoria RAMPA da versão anterior era inteiramente um artefato da janela curta, exatamente como o usuário diagnosticou.
 
 ## 4. Teste independente de razão roll:pitch
 
-Um pouso real em `(x, y)` (offset do centro de massa do HUAUV em relação ao
-centro do convés, eixos longitudinal/transversal) produz, no equilíbrio
-estático:
+Um pouso real em `(x, y)` (offset do centro de massa do HUAUV em relação ao centro do convés, eixos longitudinal/transversal) produz, no equilíbrio estático:
 
 ```
 |pitch/roll| = (x/GM_L) / (y/GM_T)
 ```
 
-Para o pad nominal `(x,y) = (L/4, B/4) = (0,319, 0,250)m`, isso vale
-`(0,319/2,870)/(0,250/1,966) = 0,874`. Este teste **não depende de janela**
-— usa o delta no maior `W` simétrico disponível (até 12s) para cada canal,
-no seu próprio instante, e compara a razão de magnitudes. Eventos cujos
-degraus de roll e pitch têm o **mesmo sinal** estão em outro quadrante de
-pouso (o par nominal produz sinais opostos — seção 5.4, ACHADOS) e não são
-comparados a 0,874; para eles é reportado o `x/y` que a razão medida
-implicaria.
+Para o pad nominal `(x,y) = (L/4, B/4) = (0,319, 0,250)m`, isso vale `(0,319/2,870)/(0,250/1,966) = 0,874`. Este teste **não depende de janela** — usa o delta no maior `W` simétrico disponível (até 12s) para cada canal, no seu próprio instante, e compara a razão de magnitudes. Eventos cujos degraus de roll e pitch têm o **mesmo sinal** estão em outro quadrante de pouso (o par nominal produz sinais opostos — seção 5.4, ACHADOS) e não são comparados a 0,874; para eles é reportado o `x/y` que a razão medida implicaria.
 
 | log | tr (s) | tp (s) | roll | pitch | Wr | Wp | razão \|p/r\| | desvio de 0,874 | quadrante |
 |---|---|---|---|---|---|---|---|---|---|
@@ -160,50 +98,15 @@ implicaria.
 | 183 | 563,0 | 569,0 | +1,32 | -0,38 | 12,0s | 12,0s | 0,288 | -67,1% | nominal |
 | 183 | 738,7 | 738,3 | +65,24| -4,02 | 1,0s  | 1,4s  | 0,062 | -93,0% | nominal (Wr,Wp minúsculas — evento de perturbação grande, provavelmente colisão, não pouso suave) |
 
-**Leitura**: nenhum dos pares "nominais" (sinais opostos) reproduz 0,874 com
-proximidade — os desvios variam de +1,5% a -93%. Só um par (180@66,8/61,2)
-chega perto (+1,5%), e é justamente um dos poucos com janela reduzida em
-ambos os canais (Wr=9,7s, Wp=4,1s), o que enfraquece a confiança nesse
-próprio acerto. Isso sugere que **a razão teórica de pouso pontual rígido em
-`(L/4,B/4)` não está sendo reproduzida com fidelidade por nenhum evento
-individual** — nem quando os sinais têm a orientação esperada. Quatro pares
-têm sinais iguais, indicando pouso em outro quadrante (ou, alternativamente,
-que pelo menos um dos dois deltas envolvidos está dominado por ruído e não
-reflete o sinal físico real — ver nota abaixo).
+**Leitura**: nenhum dos pares "nominais" (sinais opostos) reproduz 0,874 com proximidade — os desvios variam de +1,5% a -93%. Só um par (180@66,8/61,2) chega perto (+1,5%), e é justamente um dos poucos com janela reduzida em ambos os canais (Wr=9,7s, Wp=4,1s), o que enfraquece a confiança nesse próprio acerto. Isso sugere que **a razão teórica de pouso pontual rígido em `(L/4,B/4)` não está sendo reproduzida com fidelidade por nenhum evento individual** — nem quando os sinais têm a orientação esperada. Quatro pares têm sinais iguais, indicando pouso em outro quadrante (ou, alternativamente, que pelo menos um dos dois deltas envolvidos está dominado por ruído e não reflete o sinal físico real — ver nota abaixo).
 
-**Nota de cautela sobre os pares de sinal igual**: em três dos quatro casos
-(179@94,1/100,8; 180@129,9/132,3; 181@207,4/200,6), o canal pitch tem SNR
-baixo ou janela insuficiente (180@132,3 tem SNR=0,9, INDISCRIMINAVEL na
-tabela da seção 3; 181@200,6 e 179@100,8 não têm SNR calculável por falta de
-`W=12`). Um delta de pitch dominado por ruído pode ter o sinal errado por
-acaso, o que faria um par realmente "nominal" (sinais opostos) aparecer como
-"mesmo sinal" por erro de medição, não por geometria. O par
-**181@207,4/200,6 é exatamente o evento citado pela correção do usuário**
-(`00000181 t≈204`) — e é também o caso onde essa cautela mais se aplica: o
-canal roll é DEGRAU sólido (SNR=3,8), mas o pitch parceiro tem janela
-incompleta (9,3s) e delta instável entre W=3 (+2,91) e W=6 (+1,02) — uma
-queda de 65%, sinal de que a estimativa de pitch aqui não é confiável mesmo
-antes de discutir sinal.
+**Nota de cautela sobre os pares de sinal igual**: em três dos quatro casos (179@94,1/100,8; 180@129,9/132,3; 181@207,4/200,6), o canal pitch tem SNR baixo ou janela insuficiente (180@132,3 tem SNR=0,9, INDISCRIMINAVEL na tabela da seção 3; 181@200,6 e 179@100,8 não têm SNR calculável por falta de `W=12`). Um delta de pitch dominado por ruído pode ter o sinal errado por acaso, o que faria um par realmente "nominal" (sinais opostos) aparecer como "mesmo sinal" por erro de medição, não por geometria. O par **181@207,4/200,6 é exatamente o evento citado pela correção do usuário** (`00000181 t≈204`) — e é também o caso onde essa cautela mais se aplica: o canal roll é DEGRAU sólido (SNR=3,8), mas o pitch parceiro tem janela incompleta (9,3s) e delta instável entre W=3 (+2,91) e W=6 (+1,02) — uma queda de 65%, sinal de que a estimativa de pitch aqui não é confiável mesmo antes de discutir sinal.
 
-Também notável: o par 180@129,9/132,3 tinha sinais **opostos** na análise
-anterior contaminada por `gap=1,0` (achado da versão anterior deste
-documento) e passou a **mesmo sinal** nesta análise corrigida — o pitch não
-só encolheu de magnitude como trocou de sinal ao usar uma janela
-adequadamente assentada. Isso reforça que medições de pitch de baixo SNR não
-são confiáveis nem em magnitude nem em sinal.
+Também notável: o par 180@129,9/132,3 tinha sinais **opostos** na análise anterior contaminada por `gap=1,0` (achado da versão anterior deste documento) e passou a **mesmo sinal** nesta análise corrigida — o pitch não só encolheu de magnitude como trocou de sinal ao usar uma janela adequadamente assentada. Isso reforça que medições de pitch de baixo SNR não são confiáveis nem em magnitude nem em sinal.
 
 ## 5. Poder do teste (resumo — detalhamento em `docs/PODER_DO_TESTE.md`)
 
-Modelando o ruído ambiente com tempo de correlação `τ = 1/f_pico` (picos FFT
-mais baixos citados em `scripts/Validacao_2026.py`: roll 0,19Hz → τ=5,26s;
-pitch 0,13Hz → τ=7,69s), o menor degrau discriminável em `W=12s`, `k=3`
-(mesmo limiar de SNR usado acima) é **1,461° para roll** (abaixo do previsto
-2,12° — discriminável) e **2,612° para pitch** (acima do previsto 1,85° —
-**não discriminável, mesmo em princípio**). Isso explica por que os três
-eventos centrais de pitch são INDISCRIMINAVEL nesta análise: não é falta de
-sorte nestes eventos específicos, é que o teste, com este nível de ruído
-ambiente e esta correlação temporal, não tem poder suficiente para o degrau
-de pitch previsto em nenhuma largura de janela testada.
+Modelando o ruído ambiente com tempo de correlação `τ = 1/f_pico` (picos FFT mais baixos citados em `scripts/Validacao_2026.py`: roll 0,19Hz → τ=5,26s; pitch 0,13Hz → τ=7,69s), o menor degrau discriminável em `W=12s`, `k=3` (mesmo limiar de SNR usado acima) é **1,461° para roll** (abaixo do previsto 2,12° — discriminável) e **2,612° para pitch** (acima do previsto 1,85° — **não discriminável, mesmo em princípio**). Isso explica por que os três eventos centrais de pitch são INDISCRIMINAVEL nesta análise: não é falta de sorte nestes eventos específicos, é que o teste, com este nível de ruído ambiente e esta correlação temporal, não tem poder suficiente para o degrau de pitch previsto em nenhuma largura de janela testada.
 
 ## 6. Síntese — sete eventos centrais (seção 5, ACHADOS)
 
@@ -217,38 +120,15 @@ de pitch previsto em nenhuma largura de janela testada.
 | pitch 180@183,3 | INDISCRIMINAVEL | 1,0 | ver acima (mesmo par) | **Sem poder estatístico.** |
 | roll 181@207,4 | **DEGRAU** (Δ estável 2,07→1,98→2,10; inclinações \|·\|<0,1°/s) | 3,8 | par com pitch@200,6: **mesmo sinal** → x/y implicado=0,167 (nominal 1,276) — evento citado pelo usuário | **DEGRAU confirmado estatisticamente; geometria implicada muito distante do pad nominal.** O parceiro pitch tem janela incompleta (9,3s) e delta instável (queda de 65% entre W=3 e W=6) — "mesmo sinal" aqui é mais provável reflexo de instabilidade de medição do pitch de baixo SNR do que um pouso genuinamente fora do pad nominal. |
 
-**Resumo executivo**: dos quatro eventos de roll centrais, **2 são DEGRAU
-estatisticamente sólido** (178@284,1 e 181@207,4 — os mesmos dois que
-`results/tabela_validacao.csv` já usa como validação, com erros de 0% e -2%
-frente à previsão de 2,12°) e **2 são AMBIGUO** (129,9 e 180,4 — nem
-confirmados nem refutados como degrau pela largura de janela). **Nenhum é
-RAMPA.** Dos três eventos de pitch centrais, **todos os três são
-INDISCRIMINAVEL** — não por serem rampas disfarçadas, mas porque o teste,
-dado o ruído ambiente medido, não tem poder estatístico para o tamanho de
-degrau que a física prevê para pitch (seção 5 acima,
-`docs/PODER_DO_TESTE.md`). O teste de razão roll:pitch não corrobora nem
-refuta de forma limpa o pouso no pad nominal `(L/4,B/4)` em nenhum dos sete
-eventos — os desvios da razão nominal são grandes mesmo nos pares de sinal
-correto, e a metade dos pares de sinal igual envolve parceiros pitch de SNR
-baixo o suficiente para que o sinal medido não seja confiável.
+**Resumo executivo**: dos quatro eventos de roll centrais, **2 são DEGRAU estatisticamente sólido** (178@284,1 e 181@207,4 — os mesmos dois que `results/tabela_validacao.csv` já usa como validação, com erros de 0% e -2% frente à previsão de 2,12°) e **2 são AMBIGUO** (129,9 e 180,4 — nem confirmados nem refutados como degrau pela largura de janela). **Nenhum é RAMPA.** Dos três eventos de pitch centrais, **todos os três são INDISCRIMINAVEL** — não por serem rampas disfarçadas, mas porque o teste, dado o ruído ambiente medido, não tem poder estatístico para o tamanho de degrau que a física prevê para pitch (seção 5 acima, `docs/PODER_DO_TESTE.md`). O teste de razão roll:pitch não corrobora nem refuta de forma limpa o pouso no pad nominal `(L/4,B/4)` em nenhum dos sete eventos — os desvios da razão nominal são grandes mesmo nos pares de sinal correto, e a metade dos pares de sinal igual envolve parceiros pitch de SNR baixo o suficiente para que o sinal medido não seja confiável.
 
 ## 7. Revisão do SNR: `SE(delta)` em vez de `σ` bruto (2026-07-28)
 
-`docs/DECISOES.md`, 2026-07-28: o SNR usado na seção 2 (`|delta(W=6)|/σ`)
-subestima a incerteza real de uma diferença de duas medianas de janela,
-porque não conta a correlação temporal do ruído ambiente. Trocado por
-`SE(delta) = σ·√(2τ/W)`, com `τ_e` medido por autocorrelação
-(`docs/TAU_EMPIRICO.md`: `τ_roll=2,590s`, `τ_pitch=2,934s`).
+`docs/DECISOES.md`, 2026-07-28: o SNR usado na seção 2 (`|delta(W=6)|/σ`) subestima a incerteza real de uma diferença de duas medianas de janela, porque não conta a correlação temporal do ruído ambiente. Trocado por `SE(delta) = σ·√(2τ/W)`, com `τ_e` medido por autocorrelação (`docs/TAU_EMPIRICO.md`: `τ_roll=2,590s`, `τ_pitch=2,934s`).
 
-Como `SE(delta)` é uma função só de `(canal, W)`, não do evento individual,
-a troca equivale a multiplicar o SNR antigo por um fator fixo por canal:
-`σ/SE(delta) = √(6/(2τ))` — **1,076× para roll**, **1,011× para pitch** (o
-`τ` medido é menor que `W=6s` nos dois canais, então `SE(delta)` é *menor*
-que `σ` bruto, e o SNR novo é sistematicamente um pouco *maior* que o
-antigo, não menor).
+Como `SE(delta)` é uma função só de `(canal, W)`, não do evento individual, a troca equivale a multiplicar o SNR antigo por um fator fixo por canal: `σ/SE(delta) = √(6/(2τ))` — **1,076× para roll**, **1,011× para pitch** (o `τ` medido é menor que `W=6s` nos dois canais, então `SE(delta)` é *menor* que `σ` bruto, e o SNR novo é sistematicamente um pouco *maior* que o antigo, não menor).
 
-Recalculado evento a evento, para os 26 eventos que tinham classificação
-(os 12 `SEM_JANELA_SUFICIENTE` não têm SNR em nenhuma das duas versões):
+Recalculado evento a evento, para os 26 eventos que tinham classificação (os 12 `SEM_JANELA_SUFICIENTE` não têm SNR em nenhuma das duas versões):
 
 | log | canal | tc | SNR antigo (σ) | SNR novo (SE) | distância ao limiar 3,0 | classif. antiga | classif. nova | mudou? |
 |---|---|---|---|---|---|---|---|---|
@@ -279,35 +159,15 @@ Recalculado evento a evento, para os 26 eventos que tinham classificação
 | 183 | pitch | 642,8 | 2,692 | 2,722 | 10,3% | INDISCRIMINAVEL | INDISCRIMINAVEL | não |
 | 183 | pitch | 685,7 | 3,771 | 3,813 | 25,7% | AMBIGUO | AMBIGUO | não |
 
-**0/26 vereditos mudaram.** Quatro eventos têm SNR antigo a ≤10% do limiar
-3,0 (183 roll 448,3: 0,6%; 178 pitch 316,8: 2,5%; 183 pitch 403,2: 7,7%; 183
-roll 702,6: 9,6% — não três como uma estimativa inicial havia sugerido;
-verificados um a um, não descartados por arredondamento). Nenhum deles
-cruza o limiar com a correção, porque o fator de correção (1,076×/1,011×) é
-pequeno e sistemático — não há evento cujo SNR antigo estivesse a menos de
-7,6% *abaixo* de 3,0 (a única direção em que o roll poderia cruzar) nem a
-menos de 1,1% abaixo (pitch). O evento mais próximo de cruzar é 183 roll
-448,3, que já estava a 0,6% *acima* do limiar (então já contava, nas duas
-versões).
+**0/26 vereditos mudaram.** Quatro eventos têm SNR antigo a ≤10% do limiar 3,0 (183 roll 448,3: 0,6%; 178 pitch 316,8: 2,5%; 183 pitch 403,2: 7,7%; 183 roll 702,6: 9,6% — não três como uma estimativa inicial havia sugerido; verificados um a um, não descartados por arredondamento). Nenhum deles cruza o limiar com a correção, porque o fator de correção (1,076×/1,011×) é pequeno e sistemático — não há evento cujo SNR antigo estivesse a menos de 7,6% *abaixo* de 3,0 (a única direção em que o roll poderia cruzar) nem a menos de 1,1% abaixo (pitch). O evento mais próximo de cruzar é 183 roll 448,3, que já estava a 0,6% *acima* do limiar (então já contava, nas duas versões).
 
-**Conclusão do item 1**: a troca de metodologia é real e vale registrar (o
-SNR de qualquer evento futuro será sistematicamente ~7,6% maior em roll e
-~1,1% maior em pitch), mas não muda nenhuma leitura já publicada nas seções
-anteriores deste documento. Isto foi verificado, não assumido.
+**Conclusão do item 1**: a troca de metodologia é real e vale registrar (o SNR de qualquer evento futuro será sistematicamente ~7,6% maior em roll e ~1,1% maior em pitch), mas não muda nenhuma leitura já publicada nas seções anteriores deste documento. Isto foi verificado, não assumido.
 
 ## 8. Apêndice — reprodutibilidade
 
-Os dois scripts abaixo rodaram nesta sessão em
-`/tmp/.../scratchpad/degrau_ou_rampa3.py` e `razao_test.py` (não fazem parte
-do repositório: esta fase está restrita a documentos de diagnóstico). Ao
-formalizar o item 2 do plano original (adicionar classificação como coluna
-de `results/tabela_validacao.csv`, pendente de aprovação), esta lógica deve
-ser promovida a um módulo versionado, com a tabela e o teste de razão
-gravados em arquivo por script — não transcritos à mão, conforme o
-invariante de `INVARIANTES.md`.
+Os dois scripts abaixo rodaram nesta sessão em `/tmp/.../scratchpad/degrau_ou_rampa3.py` e `razao_test.py` (não fazem parte do repositório: esta fase está restrita a documentos de diagnóstico). Ao formalizar o item 2 do plano original (adicionar classificação como coluna de `results/tabela_validacao.csv`, pendente de aprovação), esta lógica deve ser promovida a um módulo versionado, com a tabela e o teste de razão gravados em arquivo por script — não transcritos à mão, conforme o invariante de `INVARIANTES.md`.
 
-<details>
-<summary>degrau_ou_rampa3.py — classificação por largura de janela</summary>
+<details> <summary>degrau_ou_rampa3.py — classificação por largura de janela</summary>
 
 ```python
 GAP = 4.0
@@ -352,13 +212,9 @@ def classificar(por_w, sigma):
     return "AMBIGUO", snr
 ```
 
-Eventos por canal vêm de `detectar_degraus(t, sig)` (padrão de
-`src/eventos.py`, não modificado) rodado independentemente em roll e pitch de
-cada um dos 6 logs de `data/raw/`.
-</details>
+Eventos por canal vêm de `detectar_degraus(t, sig)` (padrão de `src/eventos.py`, não modificado) rodado independentemente em roll e pitch de cada um dos 6 logs de `data/raw/`. </details>
 
-<details>
-<summary>razao_test.py — razão roll:pitch no maior W disponível</summary>
+<details> <summary>razao_test.py — razão roll:pitch no maior W disponível</summary>
 
 ```python
 GAP = 4.0

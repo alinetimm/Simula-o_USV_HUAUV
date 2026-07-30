@@ -1,56 +1,33 @@
 # Transiente de downwash com efeito solo na decolagem: previsto x campo
 
-Item 3 (prioridade), correção ao prompt 13b/retomada de 2026-07-28. Compara o pico do transiente
-de roll/pitch que o modelo prevê na decolagem — atribuído ao downwash do HUAUV amplificado por
-efeito solo — contra o que os seis logs de `data/raw/` realmente mostram.
+Item 3 (prioridade), correção ao prompt 13b/retomada de 2026-07-28. Compara o pico do transiente de roll/pitch que o modelo prevê na decolagem — atribuído ao downwash do HUAUV amplificado por efeito solo — contra o que os seis logs de `data/raw/` realmente mostram.
 
 ## 0. Achado prévio: a premissa de 14°/7° vinha de um bug numérico, corrigido nesta fase
 
-A premissa desta tarefa era que o modelo prevê picos de **14° em roll e 7° em pitch**. Rodando os
-scripts recém-migrados para a configuração única (item 2), esse número não reproduz — e a
-investigação achou por quê: `scripts/Cenarios_Metodos_Tipos.py` e
-`scripts/Comparação_de_métodos.py` computavam o coeficiente de efeito solo como
+A premissa desta tarefa era que o modelo prevê picos de **14° em roll e 7° em pitch**. Rodando os scripts recém-migrados para a configuração única (item 2), esse número não reproduz — e a investigação achou por quê: `scripts/Cenarios_Metodos_Tipos.py` e `scripts/Comparação_de_métodos.py` computavam o coeficiente de efeito solo como
 
 ```python
 k_ge = 1 + (k_ge_max - 1) / (1 + (z_relative / (c_ge * R_rotor)))**2
 ```
 
-sem nunca impor `z_relative >= 0`. Como `z_relative = z_huauv - z_deck` pode ficar negativo
-durante o transiente (o casco oscilando em heave), o denominador `(1 + ratio)²` passa por **zero**
-quando `ratio = -1` (`z_relative = -c_ge·R_rotor`) — uma singularidade genuína, não um efeito
-físico. Rodar o cenário `Diagonal_Ant` na configuração antiga (massa/GM_T da dissertação, antes
-desta fase) reproduz um pico de **10,75° roll / 5,58° pitch**, com `RuntimeWarning: overflow
-encountered in scalar power` no mesmo instante do pico — o número não é confiável, é o sintoma da
-divisão quase por zero. `scripts/Validacao_2026.py` já tinha a correção certa (`z_relative =
-max(z_huauv - z_deck, 0.0)`, com o comentário "Limitar para evitar valores negativos") — os outros
-dois não. Corrigido nesta fase (item 2), replicando exatamente a mesma correção.
+sem nunca impor `z_relative >= 0`. Como `z_relative = z_huauv - z_deck` pode ficar negativo durante o transiente (o casco oscilando em heave), o denominador `(1 + ratio)²` passa por **zero** quando `ratio = -1` (`z_relative = -c_ge·R_rotor`) — uma singularidade genuína, não um efeito físico. Rodar o cenário `Diagonal_Ant` na configuração antiga (massa/GM_T da dissertação, antes desta fase) reproduz um pico de **10,75° roll / 5,58° pitch**, com `RuntimeWarning: overflow encountered in scalar power` no mesmo instante do pico — o número não é confiável, é o sintoma da divisão quase por zero. `scripts/Validacao_2026.py` já tinha a correção certa (`z_relative = max(z_huauv - z_deck, 0.0)`, com o comentário "Limitar para evitar valores negativos") — os outros dois não. Corrigido nesta fase (item 2), replicando exatamente a mesma correção.
 
-**Isto não é uma alegação de que "14°/7°" nunca foi um número real** — é o registro de que,
-neste repositório, hoje, com o bug de efeito solo corrigido e a configuração única de massa, o
-modelo não reproduz 14°/7°. Os dois números (a premissa original e o valor corrigido) são
-reportados abaixo lado a lado.
+**Isto não é uma alegação de que "14°/7°" nunca foi um número real** — é o registro de que, neste repositório, hoje, com o bug de efeito solo corrigido e a configuração única de massa, o modelo não reproduz 14°/7°. Os dois números (a premissa original e o valor corrigido) são reportados abaixo lado a lado.
 
 ## 1. Previsão corrigida
 
-`scripts/Cenarios_Metodos_Tipos.py`, cenário `Diagonal_Ant` (pad nominal `[L/4, B/4, -0,2]`,
-configuração única `m_usv=24,37837kg`), integração `DOP853` de alta precisão
-(`rtol=atol=1e-9`, `max_step=0,01s`, sem avisos de overflow):
+`scripts/Cenarios_Metodos_Tipos.py`, cenário `Diagonal_Ant` (pad nominal `[L/4, B/4, -0,2]`, configuração única `m_usv=24,37837kg`), integração `DOP853` de alta precisão (`rtol=atol=1e-9`, `max_step=0,01s`, sem avisos de overflow):
 
 | | previsto (bug de efeito solo corrigido) | premissa original desta tarefa |
 |---|---|---|
 | pico de roll | **3,869°** (em `t=10,56s`, fase de decolagem) | 14° |
 | pico de pitch | **4,019°** (em `t=10,54s`, fase de decolagem) | 7° |
 
-O equilíbrio pousado (`t=8s`, antes da decolagem) é `roll=+2,121°`, `pitch=-1,852°` — o pico do
-transiente de decolagem é uma excursão adicional acima desse patamar, não a partir de zero.
+O equilíbrio pousado (`t=8s`, antes da decolagem) é `roll=+2,121°`, `pitch=-1,852°` — o pico do transiente de decolagem é uma excursão adicional acima desse patamar, não a partir de zero.
 
 ## 2. Dado de campo: pico em `[-5, +15]s`, nível de base removido
 
-Para cada evento de `results/tabela_validacao.csv` (instante próprio de cada canal, `t_roll`/
-`t_pitch`), medi o `max(|sinal − mediana da janela de base|)` em `[te-5, te+15]s`, com a janela de
-base em `[te-9, te-1]s` (mesma convenção de `BASELINE_WIN`,
-`scripts/Overlay_SimVsExp.py`). O piso ambiente pico-a-pico é `max−min` do sinal bruto na mesma
-janela de base.
+Para cada evento de `results/tabela_validacao.csv` (instante próprio de cada canal, `t_roll`/ `t_pitch`), medi o `max(|sinal − mediana da janela de base|)` em `[te-5, te+15]s`, com a janela de base em `[te-9, te-1]s` (mesma convenção de `BASELINE_WIN`, `scripts/Overlay_SimVsExp.py`). O piso ambiente pico-a-pico é `max−min` do sinal bruto na mesma janela de base.
 
 | log | canal | t | pico `[-5,+15]s` | piso ambiente pp | pico/piso |
 |---|---|---|---|---|---|
@@ -88,11 +65,7 @@ janela de base.
 | **183** | **roll**  | **731,1** | **70,150°** | 1,650° | 42,52 |
 | **183** | **pitch** | **724,3** | **7,220°** | 3,250° | 2,22 |
 
-**Os dois eventos em negrito (183, `t≈731/724`) são o recolhimento do barco ao fim da sessão**
-(`docs/ACHADOS_AUDITORIA.md` seção 7: "+43,47° em `00000183.BIN`... não é um pouso"), não um
-transiente aerodinâmico — a janela `[-5,+15]s` de ambos se sobrepõe ao manuseio físico do barco.
-**Excluídos das estatísticas-resumo abaixo**, mas reportados na tabela para transparência (o
-detector automático não distingue os dois).
+**Os dois eventos em negrito (183, `t≈731/724`) são o recolhimento do barco ao fim da sessão** (`docs/ACHADOS_AUDITORIA.md` seção 7: "+43,47° em `00000183.BIN`... não é um pouso"), não um transiente aerodinâmico — a janela `[-5,+15]s` de ambos se sobrepõe ao manuseio físico do barco. **Excluídos das estatísticas-resumo abaixo**, mas reportados na tabela para transparência (o detector automático não distingue os dois).
 
 ## 3. Comparação e conclusão
 
@@ -101,26 +74,12 @@ detector automático não distingue os dois).
 | roll  | 2,850° (n=15) | 6,010° | 1,805° | 3,869° | **1,36×** | 0,64× |
 | pitch | 3,215° (n=16) | 6,565° | 3,130° | 4,019° | **1,25×** | 0,61× |
 
-**Conclusão: o dado de campo é compatível, em ordem de grandeza, com o pico previsto pelo modelo
-corrigido — não com a premissa original de 14°/7°.**
+**Conclusão: o dado de campo é compatível, em ordem de grandeza, com o pico previsto pelo modelo corrigido — não com a premissa original de 14°/7°.**
 
-- A premissa original (14° roll, 7° pitch) seria **incompatível por um fator de 4,9× (mediana) a
-  2,3× (máximo) em roll**, e **2,2× (mediana) a 1,1× (máximo) em pitch** — mas essa premissa vinha
-  de um bug de divisão quase por zero (seção 0), não de uma previsão física válida.
-- O modelo corrigido (3,869° roll, 4,019° pitch) **superestima a mediana observada em 1,36× (roll)
-  e 1,25× (pitch)** — uma superestimativa moderada, na mesma direção e ordem de grandeza do viés
-  de 12% já registrado para o degrau estático de roll (`docs/DECISOES.md`, README seção 1), não
-  uma discrepância de ordem de grandeza.
-- O modelo corrigido fica **abaixo** do pico máximo individual observado (0,64× em roll, 0,61× em
-  pitch) — alguns eventos de campo (183@375,6/369,8, o segundo par de eventos com maior amplitude
-  de degrau já identificado nesta linha de trabalho) mostram excursões maiores que a previsão do
-  modelo.
-- **Escala**: o piso ambiente pico-a-pico é `1,8°` em roll e `3,13°` em pitch — **quase idêntico
-  à mediana do pico observado em pitch (`3,215°` vs `3,13°`)**. Isso reforça o achado já
-  registrado em `docs/PODER_DO_TESTE.md`: o canal de pitch está perto do piso de ruído mesmo numa
-  janela de 20s, não só na janela de amplitude de 6-12s usada para medir degraus. Em roll, o pico
-  observado (mediana `2,85°`) já está claramente acima do piso (`1,805°`), uma razão sinal-ruído
-  de `1,58` nesta janela mais larga.
+- A premissa original (14° roll, 7° pitch) seria **incompatível por um fator de 4,9× (mediana) a 2,3× (máximo) em roll**, e **2,2× (mediana) a 1,1× (máximo) em pitch** — mas essa premissa vinha de um bug de divisão quase por zero (seção 0), não de uma previsão física válida.
+- O modelo corrigido (3,869° roll, 4,019° pitch) **superestima a mediana observada em 1,36× (roll) e 1,25× (pitch)** — uma superestimativa moderada, na mesma direção e ordem de grandeza do viés de 12% já registrado para o degrau estático de roll (`docs/DECISOES.md`, README seção 1), não uma discrepância de ordem de grandeza.
+- O modelo corrigido fica **abaixo** do pico máximo individual observado (0,64× em roll, 0,61× em pitch) — alguns eventos de campo (183@375,6/369,8, o segundo par de eventos com maior amplitude de degrau já identificado nesta linha de trabalho) mostram excursões maiores que a previsão do modelo.
+- **Escala**: o piso ambiente pico-a-pico é `1,8°` em roll e `3,13°` em pitch — **quase idêntico à mediana do pico observado em pitch (`3,215°` vs `3,13°`)**. Isso reforça o achado já registrado em `docs/PODER_DO_TESTE.md`: o canal de pitch está perto do piso de ruído mesmo numa janela de 20s, não só na janela de amplitude de 6-12s usada para medir degraus. Em roll, o pico observado (mediana `2,85°`) já está claramente acima do piso (`1,805°`), uma razão sinal-ruído de `1,58` nesta janela mais larga.
 
 ## 4. Reprodutibilidade
 
@@ -142,6 +101,4 @@ def pico_baseline_removido(t, sig, te):
 # diretamente de data/raw/*.BIN (nao alterados)
 ```
 
-Previsão do modelo: `scripts/Cenarios_Metodos_Tipos.py`, cenário `Diagonal_Ant`, `solve_ivp`
-`DOP853`, `rtol=atol=1e-9`, `max_step=0,01s`, `t∈[0,15]s`. Script de comparação ad-hoc, não
-versionado nesta fase (mesmo status dos demais scripts de diagnóstico desta linha de trabalho).
+Previsão do modelo: `scripts/Cenarios_Metodos_Tipos.py`, cenário `Diagonal_Ant`, `solve_ivp` `DOP853`, `rtol=atol=1e-9`, `max_step=0,01s`, `t∈[0,15]s`. Script de comparação ad-hoc, não versionado nesta fase (mesmo status dos demais scripts de diagnóstico desta linha de trabalho).

@@ -25,8 +25,7 @@ Gerado por `scripts/gerar_resultados_md.py`. Todo número vem de `results/tabela
 
 Estes são os eventos citados explicitamente no documento-fonte como evidência principal — um subconjunto pequeno dos 22 pareamentos roll/pitch detectados automaticamente (ver caveat na seção seguinte sobre por que o agregado é mais ruidoso).
 
-**Roll — VALIDADO, com metodologia corrigida (`docs/DEGRAU_OU_RAMPA.md`,
-`docs/JANELAS_POR_CANAL.md`, 2026-07-28).** A métrica publicada em `docs/ACHADOS_AUDITORIA.md` seção 5.2 (erros 0%, 2%, −2%, 9%) foi medida com `gap=1s`, uma janela transiente — não a acomodação de 1,9-5,8s do sistema. Com `gap=4s`/`W=6s` (a janela de amplitude sem contaminação de deriva, `docs/JANELAS_POR_CANAL.md`), os quatro eventos medem:
+**Roll — VALIDADO, com metodologia corrigida (`docs/DEGRAU_OU_RAMPA.md`, `docs/JANELAS_POR_CANAL.md`, 2026-07-28).** A métrica publicada em `docs/ACHADOS_AUDITORIA.md` seção 5.2 (erros 0%, 2%, −2%, 9%) foi medida com `gap=1s`, uma janela transiente — não a acomodação de 1,9-5,8s do sistema. Com `gap=4s`/`W=6s` (a janela de amplitude sem contaminação de deriva, `docs/JANELAS_POR_CANAL.md`), os quatro eventos medem:
 
 | log | t_roll | medido | incerteza (SE) | previsto | erro | classificação |
 |---|---|---|---|---|---|---|
